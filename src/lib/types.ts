@@ -1,0 +1,27 @@
+export type Role = "PMD" | "CDD";
+export type RequestStatus = "RECEIVED" | "FORMATTING" | "QA_REVIEW" | "COMPLETED";
+export type IssueFlag = "NONE" | "BLOCKED" | "RETURNED_TO_PMD";
+export type Priority = "NORMAL" | "URGENT";
+
+export type SessionData = {
+  role: Role;
+  name: string;
+};
+
+export type RequestRecord = {
+  id: string;
+  qualification: string;
+  unit_title: string;
+  source_link: string;
+  expected_date: string | Date;
+  priority: Priority;
+  pmd_owner: string;
+  assigned_to: string | null;
+  status: RequestStatus;
+  issue_flag: IssueFlag;
+  formatted_link: string | null;
+  internal_notes: string | null;
+  created_at: string | Date;
+  updated_at: string | Date;
+  completed_at: string | Date | null;
+};
