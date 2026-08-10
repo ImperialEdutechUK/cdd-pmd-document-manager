@@ -86,7 +86,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             </form>
           </div>
 
-          <p className="security-note">Passwords are stored as secure hashes in Vercel environment variables, not in the application code.</p>
+          <p className="security-note">© 2026 CDD. All rights reserved.</p>
         </div>
       </section>
     </main>
