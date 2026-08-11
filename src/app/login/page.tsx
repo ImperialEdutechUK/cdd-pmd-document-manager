@@ -308,8 +308,8 @@ export default async function LoginPage({
         <section className="pro-login-side" aria-label="Sign in">
           <div className="pro-login-card">
             <div className="pro-login-heading">
-              <h2>PMD - CDD Document Manager</h2>
-              <p>Secure internal access for PMD and CDD teams</p>
+              <h2>Login</h2>
+              
             </div>
 
             <div className="pro-divider" aria-hidden="true">
