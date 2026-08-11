@@ -2,7 +2,11 @@ import { AppShell } from "@/components/app-shell";
 import { createRequestAction } from "@/actions/request-actions";
 import { requireSession } from "@/lib/auth";
 
-export default async function SubmitPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function SubmitPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const session = await requireSession(["PMD"]);
   const params = await searchParams;
   const hasError = params.error === "invalid";
@@ -13,31 +17,57 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
         <div>
           <p className="eyebrow">PMD submission</p>
           <h1>Submit New Request</h1>
-          <p>Fill in the four key details and send the document to CDD.</p>
+          <p>Complete the document details and send the request to CDD.</p>
         </div>
       </div>
 
       <section className="form-panel narrow-panel">
-        {hasError ? <div className="alert error">Please complete all required fields and use a valid document link.</div> : null}
+        {hasError ? (
+          <div className="alert error">
+            Please complete all required fields and use a valid document link.
+          </div>
+        ) : null}
+
         <form action={createRequestAction} className="stack-form">
           <label>
             Qualification <span className="required">*</span>
-            <input name="qualification" placeholder="e.g. NCFE CACHE Level 5 Diploma in Leading and Managing an Adult Care Service" required />
+            <input
+              name="qualification"
+              placeholder="e.g. NCFE CACHE Level 5 Diploma in Leading and Managing an Adult Care Service"
+              required
+            />
           </label>
+
           <label>
             Unit number / title <span className="required">*</span>
-            <input name="unit_title" placeholder="e.g. Unit 05 - Managing Quality in Adult Care" required />
+            <input
+              name="unit_title"
+              placeholder="e.g. Unit 05 - Managing Quality in Adult Care"
+              required
+            />
           </label>
+
           <label>
-            OneDrive / SharePoint document link <span className="required">*</span>
-            <input name="source_link" type="url" placeholder="https://..." required />
-            <small>Keep the source document in the organisation's Microsoft storage and paste its link here.</small>
+            OneDrive / SharePoint document link{" "}
+            <span className="required">*</span>
+            <input
+              name="source_link"
+              type="url"
+              placeholder="https://..."
+              required
+            />
+            <small>
+              Keep the source document in the organisation&apos;s Microsoft
+              storage and paste its link here.
+            </small>
           </label>
+
           <div className="two-column-fields">
             <label>
               Expected completion date <span className="required">*</span>
               <input name="expected_date" type="date" required />
             </label>
+
             <label>
               Priority
               <select name="priority" defaultValue="NORMAL">
@@ -47,13 +77,29 @@ export default async function SubmitPage({ searchParams }: { searchParams: Promi
             </label>
           </div>
 
+          <label>
+            Special notes <span style={{ fontWeight: 400 }}>(optional)</span>
+            <textarea
+              name="special_notes"
+              rows={4}
+              maxLength={2000}
+              placeholder="Add any special instructions or information CDD should know."
+            />
+            <small>
+              Use this field only when CDD needs additional information about
+              the request.
+            </small>
+          </label>
+
           <div className="form-summary">
             <strong>Submitted by</strong>
             <span>{session.name} • PMD Department</span>
           </div>
 
           <div className="form-actions">
-            <button className="primary-button" type="submit">Submit to CDD</button>
+            <button className="primary-button" type="submit">
+              Submit to CDD
+            </button>
           </div>
         </form>
       </section>
