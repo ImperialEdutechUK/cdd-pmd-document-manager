@@ -64,51 +64,6 @@ function CheckIcon() {
   );
 }
 
-function UploadIcon() {
-  return (
-    <svg viewBox="0 0 40 40" aria-hidden="true">
-      <path d="M20 25V8m0 0-6 6m6-6 6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M9 24v8h22v-8" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function SearchIcon() {
-  return (
-    <svg viewBox="0 0 40 40" aria-hidden="true">
-      <circle cx="17" cy="17" r="9" fill="none" stroke="currentColor" strokeWidth="2.2" />
-      <path d="m24 24 8 8" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function DocumentIcon() {
-  return (
-    <svg viewBox="0 0 40 40" aria-hidden="true">
-      <path d="M11 5h13l6 6v24H11V5Z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-      <path d="M24 5v7h6M15 18h11M15 23h11M15 28h8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function CompleteIcon() {
-  return (
-    <svg viewBox="0 0 40 40" aria-hidden="true">
-      <circle cx="20" cy="20" r="14" fill="none" stroke="currentColor" strokeWidth="2.2" />
-      <path d="m13 20 4.5 4.5L27.8 14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function WorkflowArrow() {
-  return (
-    <div className="pro-flow-arrow" aria-hidden="true">
-      <span />
-      <i />
-    </div>
-  );
-}
-
 function WorkstationIllustration() {
   return (
     <svg className="pro-workstation" viewBox="0 0 760 330" role="img" aria-label="Document workflow illustration">
@@ -266,49 +221,12 @@ export default async function LoginPage({
             <WorkstationIllustration />
           </div>
 
-          <div className="pro-workflow">
-            <div className="pro-workflow-title">
-              <span />
-              <strong>How it works</strong>
-              <span />
-            </div>
-
-            <div className="pro-workflow-steps">
-              <div className="pro-workflow-step">
-                <b>1</b>
-                <div className="pro-workflow-icon"><UploadIcon /></div>
-                <strong>Submit</strong>
-                <p>Submit document requests securely.</p>
-              </div>
-              <WorkflowArrow />
-              <div className="pro-workflow-step">
-                <b>2</b>
-                <div className="pro-workflow-icon"><SearchIcon /></div>
-                <strong>Track</strong>
-                <p>Monitor status and progress.</p>
-              </div>
-              <WorkflowArrow />
-              <div className="pro-workflow-step">
-                <b>3</b>
-                <div className="pro-workflow-icon"><DocumentIcon /></div>
-                <strong>Format</strong>
-                <p>CDD manages formatting and QA.</p>
-              </div>
-              <WorkflowArrow />
-              <div className="pro-workflow-step">
-                <b>4</b>
-                <div className="pro-workflow-icon"><CompleteIcon /></div>
-                <strong>Complete</strong>
-                <p>Finish and record completion.</p>
-              </div>
-            </div>
-          </div>
         </section>
 
         <section className="pro-login-side" aria-label="Sign in">
           <div className="pro-login-card">
             <div className="pro-login-heading">
-              <h2>Login</h2>
+              <h2>Welcome Back</h2>
               
             </div>
 
@@ -528,7 +446,7 @@ export default async function LoginPage({
           position: relative;
           z-index: 2;
           flex: 1 1 auto;
-          min-height: 205px;
+          min-height: 260px;
           display: flex;
           align-items: center;
           justify-content: center;
@@ -537,90 +455,7 @@ export default async function LoginPage({
         .pro-workstation {
           display: block;
           width: min(100%, 760px);
-          max-height: min(32vh, 330px);
-        }
-
-        .pro-workflow {
-          position: relative;
-          z-index: 2;
-          flex: 0 0 auto;
-          margin-top: 0;
-        }
-        .pro-workflow-title {
-          display: grid;
-          grid-template-columns: 1fr auto 1fr;
-          gap: 18px;
-          align-items: center;
-          margin-bottom: 10px;
-        }
-        .pro-workflow-title span { height: 1px; background: #cfd9e4; }
-        .pro-workflow-title strong {
-          color: #16395f;
-          font-size: 15px;
-          white-space: nowrap;
-        }
-
-        .pro-workflow-steps {
-          display: grid;
-          grid-template-columns: minmax(82px, 1fr) 44px minmax(82px, 1fr) 44px minmax(82px, 1fr) 44px minmax(82px, 1fr);
-          align-items: start;
-          gap: 0;
-        }
-        .pro-workflow-step {
-          text-align: center;
-          color: #263f5c;
-          min-width: 0;
-        }
-        .pro-workflow-step > b {
-          width: 27px;
-          height: 27px;
-          margin: 0 auto 3px;
-          display: grid;
-          place-items: center;
-          border-radius: 50%;
-          background: #dce5ee;
-          color: #173653;
-          font-size: 12px;
-        }
-        .pro-workflow-icon {
-          width: 46px;
-          height: 46px;
-          margin: 0 auto 2px;
-          color: #49637d;
-        }
-        .pro-workflow-icon svg { width: 100%; height: 100%; display: block; }
-        .pro-workflow-step > strong {
-          display: block;
-          font-size: 14px;
-          color: #153858;
-        }
-        .pro-workflow-step p {
-          margin: 4px auto 0;
-          max-width: 145px;
-          min-height: 30px;
-          color: #6a7d92;
-          font-size: 11px;
-          line-height: 1.35;
-        }
-        .pro-flow-arrow {
-          height: 84px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          position: relative;
-          color: #bdc9d5;
-        }
-        .pro-flow-arrow span {
-          width: 28px;
-          border-top: 1.5px dashed #bdc9d5;
-        }
-        .pro-flow-arrow i {
-          width: 7px;
-          height: 7px;
-          border-top: 1.5px solid #bdc9d5;
-          border-right: 1.5px solid #bdc9d5;
-          transform: rotate(45deg);
-          margin-left: -4px;
+          max-height: min(42vh, 390px);
         }
 
         .pro-login-side {
@@ -860,15 +695,9 @@ export default async function LoginPage({
           .pro-hero-copy { margin-top: 17px; }
           .pro-hero-copy h1 { font-size: 34px; }
           .pro-hero-copy p { margin-top: 8px; font-size: 13px; line-height: 1.4; }
-          .pro-illustration-wrap { min-height: 175px; }
-          .pro-workstation { max-height: 250px; }
-          .pro-workflow-title { margin-bottom: 5px; }
-          .pro-workflow-title strong { font-size: 13px; }
-          .pro-workflow-step > b { width: 22px; height: 22px; font-size: 10px; }
-          .pro-workflow-icon { width: 35px; height: 35px; }
-          .pro-workflow-step > strong { font-size: 12px; }
-          .pro-workflow-step p { font-size: 9.5px; min-height: 25px; margin-top: 2px; }
-          .pro-flow-arrow { height: 62px; }
+          .pro-illustration-wrap { min-height: 220px; }
+          .pro-workstation { max-height: 300px; }
+
           .pro-login-side { padding: 25px 48px; }
           .pro-login-card { padding: 27px 43px 24px; border-radius: 18px; }
           .pro-login-heading h2 { font-size: 26px; }
@@ -889,8 +718,7 @@ export default async function LoginPage({
           .pro-main { grid-template-columns: 50% 50%; }
           .pro-hero { padding-left: 34px; padding-right: 34px; }
           .pro-login-side { padding-left: 34px; padding-right: 34px; }
-          .pro-workflow-step p { display: none; }
-          .pro-workflow-steps { grid-template-columns: 1fr 32px 1fr 32px 1fr 32px 1fr; }
+
         }
 
         @media (max-width: 980px) {
@@ -908,7 +736,7 @@ export default async function LoginPage({
           .pro-hero-copy { margin-top: 28px; }
           .pro-illustration-wrap { min-height: 245px; }
           .pro-workstation { max-height: 310px; }
-          .pro-workflow-step p { display: block; }
+
           .pro-login-side { padding: 40px 22px; }
           .pro-login-card { width: min(100%, 620px); }
           .pro-footer { min-height: 64px; padding-top: 14px; padding-bottom: 14px; }
@@ -923,9 +751,7 @@ export default async function LoginPage({
           .pro-hero-copy h1 { font-size: 34px; }
           .pro-hero-copy p { font-size: 14px; }
           .pro-illustration-wrap { min-height: 190px; }
-          .pro-workflow-steps { grid-template-columns: repeat(2, 1fr); gap: 18px 12px; }
-          .pro-flow-arrow { display: none; }
-          .pro-workflow-step p { min-height: 0; }
+
           .pro-login-side { padding: 28px 14px; }
           .pro-login-card { padding: 28px 20px 26px; border-radius: 17px; }
           .pro-login-heading h2 { font-size: 25px; }
