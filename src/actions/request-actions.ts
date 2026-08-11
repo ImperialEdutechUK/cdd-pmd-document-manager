@@ -20,6 +20,8 @@ export async function createRequestAction(formData: FormData) {
   const unitTitle = text(formData, "unit_title", 180);
   const sourceLink = normaliseUrl(formData.get("source_link"));
   const expectedDate = text(formData, "expected_date", 10);
+  const specialNotes = text(formData, "special_notes", 2000) || null;
+
   const priority: Priority =
     formData.get("priority") === "URGENT" ? "URGENT" : "NORMAL";
 
@@ -47,9 +49,10 @@ export async function createRequestAction(formData: FormData) {
           source_link,
           expected_date,
           priority,
-          pmd_owner
+          pmd_owner,
+          special_notes
         )
-        VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
       [
         id,
         qualification,
@@ -58,6 +61,7 @@ export async function createRequestAction(formData: FormData) {
         expectedDate,
         priority,
         session.name,
+        specialNotes,
       ],
     );
 
@@ -109,11 +113,10 @@ export async function updateRequestAction(
   const rawFormattedLink = text(formData, "formatted_link", 2000);
   const formattedLink = normaliseUrl(formData.get("formatted_link"));
 
-  const internalNotes =
-    text(formData, "internal_notes", 4000) || null;
+  const internalNotes = text(formData, "internal_notes", 4000) || null;
 
-  // The formatted link is optional.
-  // If a link is entered, it must still be a valid URL.
+  // Formatted document link is optional.
+  // If one is entered, it must still be a valid URL.
   if (rawFormattedLink && !formattedLink) {
     redirect(`/requests/${requestId}?error=formatted-link`);
   }
@@ -142,10 +145,6 @@ export async function updateRequestAction(
   const issueFlag = allowedIssues.includes(issueInput)
     ? issueInput
     : "NONE";
-
-  // IMPORTANT:
-  // There is no formatted-link requirement here.
-  // CDD can mark the request as COMPLETED without a formatted link.
 
   const current = await db.query(
     `SELECT
@@ -198,22 +197,18 @@ export async function updateRequestAction(
 
     if (before.assigned_to !== assignedTo) {
       changes.push(
-        `Assignee: ${
-          before.assigned_to || "Unassigned"
-        } -> ${assignedTo || "Unassigned"}`,
+        `Assignee: ${before.assigned_to || "Unassigned"} -> ${
+          assignedTo || "Unassigned"
+        }`,
       );
     }
 
     if (before.status !== status) {
-      changes.push(
-        `Status: ${before.status} -> ${status}`,
-      );
+      changes.push(`Status: ${before.status} -> ${status}`);
     }
 
     if (before.issue_flag !== issueFlag) {
-      changes.push(
-        `Issue: ${before.issue_flag} -> ${issueFlag}`,
-      );
+      changes.push(`Issue: ${before.issue_flag} -> ${issueFlag}`);
     }
 
     if ((before.formatted_link || null) !== formattedLink) {
