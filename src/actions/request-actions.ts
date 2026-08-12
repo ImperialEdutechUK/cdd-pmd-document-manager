@@ -115,8 +115,6 @@ export async function updateRequestAction(
 
   const internalNotes = text(formData, "internal_notes", 4000) || null;
 
-  // Formatted document link is optional.
-  // If one is entered, it must still be a valid URL.
   if (rawFormattedLink && !formattedLink) {
     redirect(`/requests/${requestId}?error=formatted-link`);
   }
@@ -257,6 +255,103 @@ export async function updateRequestAction(
   revalidatePath(`/requests/${requestId}`);
 
   redirect(`/requests/${requestId}?saved=1`);
+}
+
+export async function deleteDuplicateRequestAction(
+  requestId: string,
+) {
+  const session = await requireSession(["PMD"]);
+  const client = await db.connect();
+
+  let result:
+    | "deleted"
+    | "not-found"
+    | "not-owner"
+    | "cannot-delete" = "cannot-delete";
+
+  try {
+    await client.query("BEGIN");
+
+    const current = await client.query(
+      `SELECT
+         pmd_owner,
+         status,
+         assigned_to
+       FROM requests
+       WHERE id = $1
+       FOR UPDATE`,
+      [requestId],
+    );
+
+    if (current.rowCount !== 1) {
+      result = "not-found";
+    } else {
+      const request = current.rows[0];
+
+      if (request.pmd_owner !== session.name) {
+        result = "not-owner";
+      } else if (
+        request.status !== "RECEIVED" ||
+        request.assigned_to
+      ) {
+        result = "cannot-delete";
+      } else {
+        /*
+         * Remove related records first so this works
+         * even if foreign-key cascade deletion is not configured.
+         */
+        await client.query(
+          `DELETE FROM comments
+           WHERE request_id = $1`,
+          [requestId],
+        );
+
+        await client.query(
+          `DELETE FROM activity_log
+           WHERE request_id = $1`,
+          [requestId],
+        );
+
+        await client.query(
+          `DELETE FROM requests
+           WHERE id = $1`,
+          [requestId],
+        );
+
+        result = "deleted";
+      }
+    }
+
+    if (result === "deleted") {
+      await client.query("COMMIT");
+    } else {
+      await client.query("ROLLBACK");
+    }
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  if (result === "deleted") {
+    revalidatePath("/dashboard");
+    revalidatePath("/requests");
+    revalidatePath("/my-work");
+    revalidatePath("/completed");
+
+    redirect("/requests");
+  }
+
+  if (result === "not-owner") {
+    redirect("/dashboard");
+  }
+
+  if (result === "not-found") {
+    redirect("/requests");
+  }
+
+  redirect(`/requests/${requestId}?error=cannot-delete`);
 }
 
 export async function addCommentAction(
