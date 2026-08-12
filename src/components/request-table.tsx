@@ -47,7 +47,9 @@ export function RequestTable({
             return (
               <tr key={request.id}>
                 <td>
-                  <strong>{request.qualification}</strong>
+                  <strong>
+                    {request.qualification}
+                  </strong>
 
                   <span>
                     {request.unit_title}
