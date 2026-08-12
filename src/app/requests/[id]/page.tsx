@@ -2,9 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   addCommentAction,
+  deleteDuplicateRequestAction,
   updateRequestAction,
 } from "@/actions/request-actions";
 import { AppShell } from "@/components/app-shell";
+import { RemoveDuplicateButton } from "@/components/remove-duplicate-button";
 import {
   IssueBadge,
   StatusBadge,
@@ -47,6 +49,14 @@ export default async function RequestDetailPage({
 
   const updateAction = updateRequestAction.bind(null, id);
   const commentAction = addCommentAction.bind(null, id);
+  const deleteAction =
+    deleteDuplicateRequestAction.bind(null, id);
+
+  const canRemoveDuplicate =
+    session.role === "PMD" &&
+    request.pmd_owner === session.name &&
+    request.status === "RECEIVED" &&
+    !request.assigned_to;
 
   return (
     <AppShell session={session}>
@@ -109,6 +119,13 @@ export default async function RequestDetailPage({
         </div>
       ) : null}
 
+      {query.error === "cannot-delete" ? (
+        <div className="alert error">
+          This request can no longer be removed because CDD
+          has already assigned or started the work.
+        </div>
+      ) : null}
+
       <div className="detail-grid">
         <section className="panel detail-panel">
           <div className="panel-heading">
@@ -145,6 +162,7 @@ export default async function RequestDetailPage({
 
             <div className="full">
               <dt>Source Document</dt>
+
               <dd>
                 <a
                   className="small-button"
@@ -160,6 +178,7 @@ export default async function RequestDetailPage({
             {request.special_notes ? (
               <div className="full">
                 <dt>Special Notes</dt>
+
                 <dd
                   style={{
                     whiteSpace: "pre-wrap",
@@ -174,6 +193,7 @@ export default async function RequestDetailPage({
             {request.formatted_link ? (
               <div className="full">
                 <dt>Formatted Document</dt>
+
                 <dd>
                   <a
                     className="small-button success-outline"
@@ -187,6 +207,46 @@ export default async function RequestDetailPage({
               </div>
             ) : null}
           </dl>
+
+          {canRemoveDuplicate ? (
+            <div
+              style={{
+                marginTop: "24px",
+                paddingTop: "20px",
+                borderTop: "1px solid #e5e7eb",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "20px",
+                flexWrap: "wrap",
+              }}
+            >
+              <div>
+                <strong
+                  style={{
+                    display: "block",
+                    marginBottom: "4px",
+                  }}
+                >
+                  Submitted this by mistake?
+                </strong>
+
+                <span
+                  style={{
+                    color: "#6b7280",
+                    fontSize: "13px",
+                  }}
+                >
+                  You can remove it while CDD has not started
+                  working on the request.
+                </span>
+              </div>
+
+              <form action={deleteAction}>
+                <RemoveDuplicateButton />
+              </form>
+            </div>
+          ) : null}
         </section>
 
         {session.role === "CDD" ? (
@@ -194,6 +254,7 @@ export default async function RequestDetailPage({
             <div className="panel-heading">
               <div>
                 <h2>CDD Update</h2>
+
                 <p>
                   Assign the document and update its
                   progress.
@@ -378,6 +439,7 @@ export default async function RequestDetailPage({
           <div className="panel-heading">
             <div>
               <h2>Shared Comments</h2>
+
               <p>
                 PMD and CDD can use this area for short
                 updates or questions.
@@ -438,6 +500,7 @@ export default async function RequestDetailPage({
           <div className="panel-heading">
             <div>
               <h2>Activity History</h2>
+
               <p>
                 A simple record of important changes.
               </p>
