@@ -7,23 +7,218 @@ import { requireSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { normaliseUrl } from "@/lib/format";
 import { isAllowedTeamMember } from "@/lib/team";
-import type { IssueFlag, Priority, RequestStatus } from "@/lib/types";
+import type {
+  IssueFlag,
+  Priority,
+  RequestStatus,
+} from "@/lib/types";
 
-function text(formData: FormData, key: string, max = 500) {
-  return String(formData.get(key) || "").trim().slice(0, max);
+function text(
+  formData: FormData,
+  key: string,
+  max = 500,
+) {
+  return String(formData.get(key) || "")
+    .trim()
+    .slice(0, max);
 }
 
-export async function createRequestAction(formData: FormData) {
+/* =========================================================
+   TEAMS NEW REQUEST NOTIFICATION
+   ========================================================= */
+
+async function sendNewRequestTeamsNotification({
+  id,
+  qualification,
+  unitTitle,
+  expectedDate,
+  priority,
+  submittedBy,
+}: {
+  id: string;
+  qualification: string;
+  unitTitle: string;
+  expectedDate: string;
+  priority: Priority;
+  submittedBy: string;
+}) {
+  const webhookUrl =
+    process.env.TEAMS_NEW_REQUEST_WEBHOOK_URL;
+
+  if (!webhookUrl) {
+    console.log(
+      "Teams notification skipped: webhook is not configured.",
+    );
+    return;
+  }
+
+  const appUrl = (process.env.APP_URL || "")
+    .trim()
+    .replace(/\/+$/, "");
+
+  const requestUrl = appUrl
+    ? `${appUrl}/requests/${id}`
+    : undefined;
+
+  const payload = {
+    type: "message",
+    attachments: [
+      {
+        contentType:
+          "application/vnd.microsoft.card.adaptive",
+        contentUrl: null,
+        content: {
+          $schema:
+            "http://adaptivecards.io/schemas/adaptive-card.json",
+          type: "AdaptiveCard",
+          version: "1.4",
+          body: [
+            {
+              type: "TextBlock",
+              text:
+                priority === "URGENT"
+                  ? "🚨 New Urgent PMD Request"
+                  : "🔔 New PMD Request",
+              weight: "Bolder",
+              size: "Medium",
+              wrap: true,
+            },
+            {
+              type: "TextBlock",
+              text:
+                "A new document formatting request has been submitted to CDD.",
+              wrap: true,
+              spacing: "Small",
+            },
+            {
+              type: "FactSet",
+              facts: [
+                {
+                  title: "Submitted by",
+                  value: submittedBy,
+                },
+                {
+                  title: "Qualification",
+                  value: qualification,
+                },
+                {
+                  title: "Unit",
+                  value: unitTitle,
+                },
+                {
+                  title: "Expected date",
+                  value: expectedDate,
+                },
+                {
+                  title: "Priority",
+                  value:
+                    priority === "URGENT"
+                      ? "Urgent"
+                      : "Normal",
+                },
+              ],
+            },
+          ],
+          actions: requestUrl
+            ? [
+                {
+                  type: "Action.OpenUrl",
+                  title: "Open Request",
+                  url: requestUrl,
+                },
+              ]
+            : [],
+        },
+      },
+    ],
+  };
+
+  const controller = new AbortController();
+
+  const timeout = setTimeout(() => {
+    controller.abort();
+  }, 5000);
+
+  try {
+    const response = await fetch(webhookUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      const responseText = await response.text();
+
+      console.error(
+        "Teams notification failed:",
+        response.status,
+        responseText,
+      );
+    } else {
+      console.log(
+        `Teams notification sent for request ${id}`,
+      );
+    }
+  } catch (error) {
+    /*
+     * Notification failure must never stop the PMD request
+     * from being successfully submitted.
+     */
+    console.error(
+      "Teams notification error:",
+      error,
+    );
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/* =========================================================
+   CREATE REQUEST
+   ========================================================= */
+
+export async function createRequestAction(
+  formData: FormData,
+) {
   const session = await requireSession(["PMD"]);
 
-  const qualification = text(formData, "qualification", 250);
-  const unitTitle = text(formData, "unit_title", 180);
-  const sourceLink = normaliseUrl(formData.get("source_link"));
-  const expectedDate = text(formData, "expected_date", 10);
-  const specialNotes = text(formData, "special_notes", 2000) || null;
+  const qualification = text(
+    formData,
+    "qualification",
+    250,
+  );
+
+  const unitTitle = text(
+    formData,
+    "unit_title",
+    180,
+  );
+
+  const sourceLink = normaliseUrl(
+    formData.get("source_link"),
+  );
+
+  const expectedDate = text(
+    formData,
+    "expected_date",
+    10,
+  );
+
+  const specialNotes =
+    text(
+      formData,
+      "special_notes",
+      2000,
+    ) || null;
 
   const priority: Priority =
-    formData.get("priority") === "URGENT" ? "URGENT" : "NORMAL";
+    formData.get("priority") === "URGENT"
+      ? "URGENT"
+      : "NORMAL";
 
   if (
     !qualification ||
@@ -94,11 +289,28 @@ export async function createRequestAction(formData: FormData) {
     client.release();
   }
 
+  /*
+   * Send the Teams alert only after Railway has successfully
+   * saved the request.
+   */
+  await sendNewRequestTeamsNotification({
+    id,
+    qualification,
+    unitTitle,
+    expectedDate,
+    priority,
+    submittedBy: session.name,
+  });
+
   revalidatePath("/dashboard");
   revalidatePath("/requests");
 
   redirect(`/requests/${id}?created=1`);
 }
+
+/* =========================================================
+   UPDATE REQUEST
+   ========================================================= */
 
 export async function updateRequestAction(
   requestId: string,
@@ -106,21 +318,55 @@ export async function updateRequestAction(
 ) {
   const session = await requireSession(["CDD"]);
 
-  const assignedTo = text(formData, "assigned_to", 80) || null;
-  const statusInput = text(formData, "status", 30) as RequestStatus;
-  const issueInput = text(formData, "issue_flag", 30) as IssueFlag;
+  const assignedTo =
+    text(
+      formData,
+      "assigned_to",
+      80,
+    ) || null;
 
-  const rawFormattedLink = text(formData, "formatted_link", 2000);
-  const formattedLink = normaliseUrl(formData.get("formatted_link"));
+  const statusInput = text(
+    formData,
+    "status",
+    30,
+  ) as RequestStatus;
 
-  const internalNotes = text(formData, "internal_notes", 4000) || null;
+  const issueInput = text(
+    formData,
+    "issue_flag",
+    30,
+  ) as IssueFlag;
+
+  const rawFormattedLink = text(
+    formData,
+    "formatted_link",
+    2000,
+  );
+
+  const formattedLink = normaliseUrl(
+    formData.get("formatted_link"),
+  );
+
+  const internalNotes =
+    text(
+      formData,
+      "internal_notes",
+      4000,
+    ) || null;
 
   if (rawFormattedLink && !formattedLink) {
-    redirect(`/requests/${requestId}?error=formatted-link`);
+    redirect(
+      `/requests/${requestId}?error=formatted-link`,
+    );
   }
 
-  if (assignedTo && !isAllowedTeamMember("CDD", assignedTo)) {
-    redirect(`/requests/${requestId}?error=assignee`);
+  if (
+    assignedTo &&
+    !isAllowedTeamMember("CDD", assignedTo)
+  ) {
+    redirect(
+      `/requests/${requestId}?error=assignee`,
+    );
   }
 
   const allowedStatuses: RequestStatus[] = [
@@ -136,11 +382,15 @@ export async function updateRequestAction(
     "RETURNED_TO_PMD",
   ];
 
-  const status = allowedStatuses.includes(statusInput)
+  const status = allowedStatuses.includes(
+    statusInput,
+  )
     ? statusInput
     : "RECEIVED";
 
-  const issueFlag = allowedIssues.includes(issueInput)
+  const issueFlag = allowedIssues.includes(
+    issueInput,
+  )
     ? issueInput
     : "NONE";
 
@@ -193,28 +443,46 @@ export async function updateRequestAction(
 
     const changes: string[] = [];
 
-    if (before.assigned_to !== assignedTo) {
+    if (
+      before.assigned_to !== assignedTo
+    ) {
       changes.push(
-        `Assignee: ${before.assigned_to || "Unassigned"} -> ${
-          assignedTo || "Unassigned"
-        }`,
+        `Assignee: ${
+          before.assigned_to || "Unassigned"
+        } -> ${assignedTo || "Unassigned"}`,
       );
     }
 
     if (before.status !== status) {
-      changes.push(`Status: ${before.status} -> ${status}`);
+      changes.push(
+        `Status: ${before.status} -> ${status}`,
+      );
     }
 
-    if (before.issue_flag !== issueFlag) {
-      changes.push(`Issue: ${before.issue_flag} -> ${issueFlag}`);
+    if (
+      before.issue_flag !== issueFlag
+    ) {
+      changes.push(
+        `Issue: ${before.issue_flag} -> ${issueFlag}`,
+      );
     }
 
-    if ((before.formatted_link || null) !== formattedLink) {
-      changes.push("Formatted document link updated");
+    if (
+      (before.formatted_link || null) !==
+      formattedLink
+    ) {
+      changes.push(
+        "Formatted document link updated",
+      );
     }
 
-    if ((before.internal_notes || null) !== internalNotes) {
-      changes.push("Internal notes updated");
+    if (
+      (before.internal_notes || null) !==
+      internalNotes
+    ) {
+      changes.push(
+        "Internal notes updated",
+      );
     }
 
     if (changes.length > 0) {
@@ -252,22 +520,33 @@ export async function updateRequestAction(
   revalidatePath("/requests");
   revalidatePath("/my-work");
   revalidatePath("/completed");
-  revalidatePath(`/requests/${requestId}`);
+  revalidatePath(
+    `/requests/${requestId}`,
+  );
 
-  redirect(`/requests/${requestId}?saved=1`);
+  redirect(
+    `/requests/${requestId}?saved=1`,
+  );
 }
+
+/* =========================================================
+   REMOVE DUPLICATE REQUEST
+   ========================================================= */
 
 export async function deleteDuplicateRequestAction(
   requestId: string,
 ) {
-  const session = await requireSession(["PMD"]);
+  const session =
+    await requireSession(["PMD"]);
+
   const client = await db.connect();
 
   let result:
     | "deleted"
     | "not-found"
     | "not-owner"
-    | "cannot-delete" = "cannot-delete";
+    | "cannot-delete" =
+    "cannot-delete";
 
   try {
     await client.query("BEGIN");
@@ -288,7 +567,9 @@ export async function deleteDuplicateRequestAction(
     } else {
       const request = current.rows[0];
 
-      if (request.pmd_owner !== session.name) {
+      if (
+        request.pmd_owner !== session.name
+      ) {
         result = "not-owner";
       } else if (
         request.status !== "RECEIVED" ||
@@ -296,10 +577,6 @@ export async function deleteDuplicateRequestAction(
       ) {
         result = "cannot-delete";
       } else {
-        /*
-         * Remove related records first so this works
-         * even if foreign-key cascade deletion is not configured.
-         */
         await client.query(
           `DELETE FROM comments
            WHERE request_id = $1`,
@@ -351,8 +628,14 @@ export async function deleteDuplicateRequestAction(
     redirect("/requests");
   }
 
-  redirect(`/requests/${requestId}?error=cannot-delete`);
+  redirect(
+    `/requests/${requestId}?error=cannot-delete`,
+  );
 }
+
+/* =========================================================
+   ADD COMMENT
+   ========================================================= */
 
 export async function addCommentAction(
   requestId: string,
@@ -360,10 +643,16 @@ export async function addCommentAction(
 ) {
   const session = await requireSession();
 
-  const content = text(formData, "comment", 1500);
+  const content = text(
+    formData,
+    "comment",
+    1500,
+  );
 
   if (!content) {
-    redirect(`/requests/${requestId}?error=comment`);
+    redirect(
+      `/requests/${requestId}?error=comment`,
+    );
   }
 
   if (session.role === "PMD") {
@@ -372,7 +661,10 @@ export async function addCommentAction(
        FROM requests
        WHERE id = $1
          AND pmd_owner = $2`,
-      [requestId, session.name],
+      [
+        requestId,
+        session.name,
+      ],
     );
 
     if (ownership.rowCount !== 1) {
@@ -420,7 +712,11 @@ export async function addCommentAction(
     ],
   );
 
-  revalidatePath(`/requests/${requestId}`);
+  revalidatePath(
+    `/requests/${requestId}`,
+  );
 
-  redirect(`/requests/${requestId}?commented=1`);
+  redirect(
+    `/requests/${requestId}?commented=1`,
+  );
 }
