@@ -1,4 +1,5 @@
 import { AppShell } from "@/components/app-shell";
+import { SubmitRequestButton } from "@/components/submit-request-button";
 import { createRequestAction } from "@/actions/request-actions";
 import { requireSession } from "@/lib/auth";
 
@@ -17,7 +18,9 @@ export default async function SubmitPage({
         <div>
           <p className="eyebrow">PMD submission</p>
           <h1>Submit New Request</h1>
-          <p>Complete the document details and send the request to CDD.</p>
+          <p>
+            Complete the document details and send the request to CDD.
+          </p>
         </div>
       </div>
 
@@ -64,27 +67,44 @@ export default async function SubmitPage({
 
           <div className="two-column-fields">
             <label>
-              Expected completion date <span className="required">*</span>
-              <input name="expected_date" type="date" required />
+              Expected completion date{" "}
+              <span className="required">*</span>
+              <input
+                name="expected_date"
+                type="date"
+                required
+              />
             </label>
 
             <label>
               Priority
-              <select name="priority" defaultValue="NORMAL">
-                <option value="NORMAL">Normal</option>
-                <option value="URGENT">Urgent</option>
+              <select
+                name="priority"
+                defaultValue="NORMAL"
+              >
+                <option value="NORMAL">
+                  Normal
+                </option>
+                <option value="URGENT">
+                  Urgent
+                </option>
               </select>
             </label>
           </div>
 
           <label>
-            Special notes <span style={{ fontWeight: 400 }}>(optional)</span>
+            Special notes{" "}
+            <span style={{ fontWeight: 400 }}>
+              (optional)
+            </span>
+
             <textarea
               name="special_notes"
               rows={4}
               maxLength={2000}
               placeholder="Add any special instructions or information CDD should know."
             />
+
             <small>
               Use this field only when CDD needs additional information about
               the request.
@@ -93,13 +113,13 @@ export default async function SubmitPage({
 
           <div className="form-summary">
             <strong>Submitted by</strong>
-            <span>{session.name} • PMD Department</span>
+            <span>
+              {session.name} • PMD Department
+            </span>
           </div>
 
           <div className="form-actions">
-            <button className="primary-button" type="submit">
-              Submit to CDD
-            </button>
+            <SubmitRequestButton />
           </div>
         </form>
       </section>
