@@ -1,21 +1,35 @@
 import Link from "next/link";
+import { deleteManagerRequestAction } from "@/actions/manager-request-actions";
+import { RemoveManagerRequestButton } from "@/components/remove-manager-request-button";
 import { formatDate, isOverdue } from "@/lib/format";
-import type { RequestRecord, Role } from "@/lib/types";
-import { IssueBadge, StatusBadge } from "./status-badge";
+import type {
+  RequestRecord,
+  Role,
+} from "@/lib/types";
+import {
+  IssueBadge,
+  StatusBadge,
+} from "./status-badge";
 
 export function RequestTable({
   requests,
   role,
+  allowManagerRemove = false,
 }: {
   requests: RequestRecord[];
   role: Role;
+  allowManagerRemove?: boolean;
 }) {
   if (requests.length === 0) {
     return (
       <div className="empty-state">
         <div className="empty-icon">✓</div>
+
         <h3>No requests found</h3>
-        <p>There is nothing to show for the selected view.</p>
+
+        <p>
+          There is nothing to show for the selected view.
+        </p>
       </div>
     );
   }
@@ -26,13 +40,17 @@ export function RequestTable({
         <thead>
           <tr>
             <th>Document / Unit</th>
+
             <th>Expected Date</th>
+
             <th>
               {role === "CDD"
                 ? "PMD Owner"
                 : "CDD Assignee"}
             </th>
+
             <th>Status</th>
+
             <th>Action</th>
           </tr>
         </thead>
@@ -44,13 +62,26 @@ export function RequestTable({
               request.status,
             );
 
+            const canRemove =
+              role === "CDD" &&
+              allowManagerRemove;
+
+            const removeAction =
+              deleteManagerRequestAction.bind(
+                null,
+                request.id,
+              );
+
             return (
               <tr key={request.id}>
                 <td>
-                  <strong>{request.qualification}</strong>
+                  <strong>
+                    {request.qualification}
+                  </strong>
 
                   <span>
                     {request.unit_title}
+
                     {request.priority === "URGENT"
                       ? " • Urgent"
                       : ""}
@@ -60,10 +91,14 @@ export function RequestTable({
                 <td>
                   <span
                     className={
-                      overdue ? "overdue-text" : ""
+                      overdue
+                        ? "overdue-text"
+                        : ""
                     }
                   >
-                    {formatDate(request.expected_date)}
+                    {formatDate(
+                      request.expected_date,
+                    )}
                   </span>
 
                   {overdue ? (
@@ -83,6 +118,7 @@ export function RequestTable({
                     <StatusBadge
                       status={request.status}
                     />
+
                     <IssueBadge
                       issue={request.issue_flag}
                     />
@@ -90,12 +126,27 @@ export function RequestTable({
                 </td>
 
                 <td>
-                  <Link
-                    className="small-button"
-                    href={`/requests/${request.id}`}
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "8px",
+                      flexWrap: "wrap",
+                    }}
                   >
-                    Open
-                  </Link>
+                    <Link
+                      className="small-button"
+                      href={`/requests/${request.id}`}
+                    >
+                      Open
+                    </Link>
+
+                    {canRemove ? (
+                      <form action={removeAction}>
+                        <RemoveManagerRequestButton />
+                      </form>
+                    ) : null}
+                  </div>
                 </td>
               </tr>
             );
