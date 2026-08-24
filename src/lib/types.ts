@@ -22,6 +22,7 @@ export type RequestRecord = {
   id: string;
   qualification: string;
   course_link: string | null;
+  unit_number: string | null;
   unit_title: string;
   source_link: string;
   expected_date: string | Date;
@@ -36,4 +37,5 @@ export type RequestRecord = {
   created_at: string | Date;
   updated_at: string | Date;
   completed_at: string | Date | null;
+  tracker_synced_at: string | Date | null;
 };
