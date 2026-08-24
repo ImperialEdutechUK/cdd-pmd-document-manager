@@ -258,6 +258,7 @@ async function sendCompletedUnitToTracker({
 
 /* =========================================================
    CREATE REQUEST
+   PMD DOES NOT ENTER COURSE LINK
    ========================================================= */
 
 export async function createRequestAction(
@@ -269,10 +270,6 @@ export async function createRequestAction(
     formData,
     "qualification",
     250,
-  );
-
-  const courseLink = normaliseUrl(
-    formData.get("course_link"),
   );
 
   const unitNumber = text(
@@ -311,7 +308,6 @@ export async function createRequestAction(
 
   if (
     !qualification ||
-    !courseLink ||
     !unitNumber ||
     !/^\d+$/.test(unitNumber) ||
     !unitTitle ||
@@ -332,7 +328,6 @@ export async function createRequestAction(
         (
           id,
           qualification,
-          course_link,
           unit_number,
           unit_title,
           source_link,
@@ -341,11 +336,10 @@ export async function createRequestAction(
           pmd_owner,
           special_notes
         )
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
       [
         id,
         qualification,
-        courseLink,
         unitNumber,
         unitTitle,
         sourceLink,
@@ -403,6 +397,7 @@ export async function createRequestAction(
 
 /* =========================================================
    UPDATE REQUEST
+   CDD ENTERS COURSE LINK
    ========================================================= */
 
 export async function updateRequestAction(
@@ -417,6 +412,16 @@ export async function updateRequestAction(
       "assigned_to",
       80,
     ) || null;
+
+  const rawCourseLink = text(
+    formData,
+    "course_link",
+    2000,
+  );
+
+  const courseLink = normaliseUrl(
+    formData.get("course_link"),
+  );
 
   const statusInput = text(
     formData,
@@ -446,6 +451,12 @@ export async function updateRequestAction(
       "internal_notes",
       4000,
     ) || null;
+
+  if (rawCourseLink && !courseLink) {
+    redirect(
+      `/requests/${requestId}?error=course-link`,
+    );
+  }
 
   if (rawFormattedLink && !formattedLink) {
     redirect(
@@ -487,6 +498,19 @@ export async function updateRequestAction(
     ? issueInput
     : "NONE";
 
+  /*
+   * Course Link is optional while CDD is working.
+   * It becomes mandatory when marking the request Completed.
+   */
+  if (
+    status === "COMPLETED" &&
+    !courseLink
+  ) {
+    redirect(
+      `/requests/${requestId}?error=course-link-required`,
+    );
+  }
+
   const current = await db.query(
     `SELECT
        qualification,
@@ -514,6 +538,10 @@ export async function updateRequestAction(
     before.status !== "COMPLETED" &&
     status === "COMPLETED";
 
+  /*
+   * If Excel failed previously, saving the already-completed
+   * request again will retry the tracker sync.
+   */
   const unsyncedCompletedRequest =
     before.status === "COMPLETED" &&
     status === "COMPLETED" &&
@@ -536,6 +564,7 @@ export async function updateRequestAction(
          issue_flag = $4,
          formatted_link = $5,
          internal_notes = $6,
+         course_link = $7,
          updated_at = NOW(),
          completed_at = CASE
            WHEN $3 = 'COMPLETED'
@@ -550,6 +579,7 @@ export async function updateRequestAction(
         issueFlag,
         formattedLink,
         internalNotes,
+        courseLink,
       ],
     );
 
@@ -562,6 +592,15 @@ export async function updateRequestAction(
         `Assignee: ${
           before.assigned_to || "Unassigned"
         } -> ${assignedTo || "Unassigned"}`,
+      );
+    }
+
+    if (
+      (before.course_link || null) !==
+      courseLink
+    ) {
+      changes.push(
+        "Course link updated",
       );
     }
 
@@ -629,24 +668,25 @@ export async function updateRequestAction(
   }
 
   /*
-   * The request is already safely saved in Railway at this point.
-   * A temporary Excel / Power Automate problem must NOT prevent
-   * CDD from completing the request.
+   * The Railway request is already saved before Power Automate
+   * runs. Therefore an Excel/Power Automate failure will not
+   * stop CDD from completing the request.
    */
   if (shouldSyncTracker) {
-    if (
-      !before.course_link ||
-      !before.unit_number
-    ) {
+    if (!before.unit_number) {
       console.error(
-        `Tracker sync skipped for request ${requestId}: course link or unit number is missing.`,
+        `Tracker sync skipped for request ${requestId}: unit number is missing.`,
+      );
+    } else if (!courseLink) {
+      console.error(
+        `Tracker sync skipped for request ${requestId}: course link is missing.`,
       );
     } else {
       const trackerSynced =
         await sendCompletedUnitToTracker({
           requestId,
           courseName: before.qualification,
-          courseLink: before.course_link,
+          courseLink,
           unitReceived: String(
             before.unit_number,
           ),
