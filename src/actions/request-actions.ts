@@ -190,6 +190,10 @@ export async function createRequestAction(
     250,
   );
 
+  const courseLink = normaliseUrl(
+    formData.get("course_link"),
+  );
+
   const unitTitle = text(
     formData,
     "unit_title",
@@ -220,6 +224,7 @@ export async function createRequestAction(
 
   if (
     !qualification ||
+    !courseLink ||
     !unitTitle ||
     !sourceLink ||
     !/^\d{4}-\d{2}-\d{2}$/.test(expectedDate)
@@ -238,6 +243,7 @@ export async function createRequestAction(
         (
           id,
           qualification,
+          course_link,
           unit_title,
           source_link,
           expected_date,
@@ -245,10 +251,11 @@ export async function createRequestAction(
           pmd_owner,
           special_notes
         )
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
       [
         id,
         qualification,
+        courseLink,
         unitTitle,
         sourceLink,
         expectedDate,
