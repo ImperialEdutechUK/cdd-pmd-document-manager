@@ -50,19 +50,34 @@ export default async function SubmitPage({
               required
             />
             <small>
-              Paste the course page link that should be added to the Additional
-              Material Tracker.
+              Paste the course page link that should be added to the
+              Additional Material Tracker.
             </small>
           </label>
 
-          <label>
-            Unit number / title <span className="required">*</span>
-            <input
-              name="unit_title"
-              placeholder="e.g. Unit 05 - Managing Quality in Adult Care"
-              required
-            />
-          </label>
+          <div className="two-column-fields">
+            <label>
+              Unit number <span className="required">*</span>
+              <input
+                name="unit_number"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]+"
+                maxLength={20}
+                placeholder="e.g. 5"
+                required
+              />
+            </label>
+
+            <label>
+              Unit title <span className="required">*</span>
+              <input
+                name="unit_title"
+                placeholder="e.g. Managing Quality in Adult Care"
+                required
+              />
+            </label>
+          </div>
 
           <label>
             OneDrive / SharePoint document link{" "}
