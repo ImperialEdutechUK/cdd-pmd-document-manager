@@ -161,6 +161,32 @@ export default async function RequestDetailPage({
             </div>
 
             <div className="full">
+              <dt>Course Link</dt>
+
+              <dd>
+                {request.course_link ? (
+                  <a
+                    className="small-button"
+                    href={request.course_link}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Open course page ↗
+                  </a>
+                ) : (
+                  <span
+                    style={{
+                      color: "#6b7280",
+                      fontSize: "14px",
+                    }}
+                  >
+                    Not available for this older request.
+                  </span>
+                )}
+              </dd>
+            </div>
+
+            <div className="full">
               <dt>Source Document</dt>
 
               <dd>
