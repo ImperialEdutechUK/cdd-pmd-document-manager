@@ -30,6 +30,7 @@ function text(
 async function sendNewRequestTeamsNotification({
   id,
   qualification,
+  unitNumber,
   unitTitle,
   expectedDate,
   priority,
@@ -37,6 +38,7 @@ async function sendNewRequestTeamsNotification({
 }: {
   id: string;
   qualification: string;
+  unitNumber: string;
   unitTitle: string;
   expectedDate: string;
   priority: Priority;
@@ -104,7 +106,7 @@ async function sendNewRequestTeamsNotification({
                 },
                 {
                   title: "Unit",
-                  value: unitTitle,
+                  value: `Unit ${unitNumber} - ${unitTitle}`,
                 },
                 {
                   title: "Expected date",
@@ -194,6 +196,12 @@ export async function createRequestAction(
     formData.get("course_link"),
   );
 
+  const unitNumber = text(
+    formData,
+    "unit_number",
+    20,
+  );
+
   const unitTitle = text(
     formData,
     "unit_title",
@@ -225,6 +233,8 @@ export async function createRequestAction(
   if (
     !qualification ||
     !courseLink ||
+    !unitNumber ||
+    !/^\d+$/.test(unitNumber) ||
     !unitTitle ||
     !sourceLink ||
     !/^\d{4}-\d{2}-\d{2}$/.test(expectedDate)
@@ -244,6 +254,7 @@ export async function createRequestAction(
           id,
           qualification,
           course_link,
+          unit_number,
           unit_title,
           source_link,
           expected_date,
@@ -251,11 +262,12 @@ export async function createRequestAction(
           pmd_owner,
           special_notes
         )
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
       [
         id,
         qualification,
         courseLink,
+        unitNumber,
         unitTitle,
         sourceLink,
         expectedDate,
@@ -282,7 +294,7 @@ export async function createRequestAction(
         session.name,
         session.role,
         "REQUEST_SUBMITTED",
-        `${unitTitle} submitted to CDD`,
+        `Unit ${unitNumber} - ${unitTitle} submitted to CDD`,
       ],
     );
 
@@ -297,6 +309,7 @@ export async function createRequestAction(
   await sendNewRequestTeamsNotification({
     id,
     qualification,
+    unitNumber,
     unitTitle,
     expectedDate,
     priority,
