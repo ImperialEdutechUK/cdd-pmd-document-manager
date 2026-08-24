@@ -21,6 +21,7 @@ export type SessionData = {
 export type RequestRecord = {
   id: string;
   qualification: string;
+  course_link: string | null;
   unit_title: string;
   source_link: string;
   expected_date: string | Date;
