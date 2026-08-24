@@ -71,7 +71,9 @@ export default async function RequestDetailPage({
           <h1>{request.qualification}</h1>
 
           <p className="unit-title">
-            {request.unit_title}
+            {request.unit_number
+              ? `Unit ${request.unit_number} - ${request.unit_title}`
+              : request.unit_title}
           </p>
         </div>
 
@@ -106,6 +108,19 @@ export default async function RequestDetailPage({
         </div>
       ) : null}
 
+      {query.error === "course-link" ? (
+        <div className="alert error">
+          Use a valid HTTPS link for the course page.
+        </div>
+      ) : null}
+
+      {query.error === "course-link-required" ? (
+        <div className="alert error">
+          Add the Course Link before marking this request as
+          Completed.
+        </div>
+      ) : null}
+
       {query.error === "assignee" ? (
         <div className="alert error">
           The assignee is not on the configured CDD team
@@ -131,7 +146,9 @@ export default async function RequestDetailPage({
           <div className="panel-heading">
             <div>
               <h2>Request Information</h2>
-              <p>Details supplied by PMD.</p>
+              <p>
+                Request details and supporting links.
+              </p>
             </div>
           </div>
 
@@ -160,6 +177,18 @@ export default async function RequestDetailPage({
               </dd>
             </div>
 
+            {request.unit_number ? (
+              <div>
+                <dt>Unit Number</dt>
+                <dd>{request.unit_number}</dd>
+              </div>
+            ) : null}
+
+            <div>
+              <dt>Unit Title</dt>
+              <dd>{request.unit_title}</dd>
+            </div>
+
             <div className="full">
               <dt>Course Link</dt>
 
@@ -180,7 +209,7 @@ export default async function RequestDetailPage({
                       fontSize: "14px",
                     }}
                   >
-                    Not available for this older request.
+                    CDD has not added the course link yet.
                   </span>
                 )}
               </dd>
@@ -312,6 +341,25 @@ export default async function RequestDetailPage({
                     />
                   ))}
                 </datalist>
+              </label>
+
+              <label>
+                Course Link
+
+                <input
+                  name="course_link"
+                  type="url"
+                  defaultValue={
+                    request.course_link || ""
+                  }
+                  placeholder="https://southlondoncollege.org/course/..."
+                />
+
+                <small>
+                  Add the course page link before marking the
+                  request Completed. This link will be sent to
+                  the Additional Material Tracker.
+                </small>
               </label>
 
               <div className="two-column-fields">
