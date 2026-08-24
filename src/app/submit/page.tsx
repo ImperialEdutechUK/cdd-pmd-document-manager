@@ -27,7 +27,7 @@ export default async function SubmitPage({
       <section className="form-panel narrow-panel">
         {hasError ? (
           <div className="alert error">
-            Please complete all required fields and use valid links.
+            Please complete all required fields and use a valid document link.
           </div>
         ) : null}
 
@@ -39,20 +39,6 @@ export default async function SubmitPage({
               placeholder="e.g. NCFE CACHE Level 5 Diploma in Leading and Managing an Adult Care Service"
               required
             />
-          </label>
-
-          <label>
-            Course link <span className="required">*</span>
-            <input
-              name="course_link"
-              type="url"
-              placeholder="https://southlondoncollege.org/course/..."
-              required
-            />
-            <small>
-              Paste the course page link that should be added to the
-              Additional Material Tracker.
-            </small>
           </label>
 
           <div className="two-column-fields">
@@ -114,6 +100,7 @@ export default async function SubmitPage({
                 <option value="NORMAL">
                   Normal
                 </option>
+
                 <option value="URGENT">
                   Urgent
                 </option>
