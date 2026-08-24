@@ -178,6 +178,85 @@ async function sendNewRequestTeamsNotification({
 }
 
 /* =========================================================
+   COMPLETED REQUEST -> EXCEL TRACKER
+   ========================================================= */
+
+async function sendCompletedUnitToTracker({
+  requestId,
+  courseName,
+  courseLink,
+  unitReceived,
+  doneBy,
+}: {
+  requestId: string;
+  courseName: string;
+  courseLink: string;
+  unitReceived: string;
+  doneBy: string;
+}) {
+  const webhookUrl =
+    process.env.COMPLETED_TRACKER_WEBHOOK_URL;
+
+  if (!webhookUrl) {
+    console.error(
+      "Tracker sync skipped: COMPLETED_TRACKER_WEBHOOK_URL is not configured.",
+    );
+
+    return false;
+  }
+
+  const controller = new AbortController();
+
+  const timeout = setTimeout(() => {
+    controller.abort();
+  }, 20000);
+
+  try {
+    const response = await fetch(webhookUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        courseName,
+        courseLink,
+        unitReceived,
+        doneBy,
+      }),
+      signal: controller.signal,
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      const responseText = await response.text();
+
+      console.error(
+        `Tracker sync failed for request ${requestId}:`,
+        response.status,
+        responseText,
+      );
+
+      return false;
+    }
+
+    console.log(
+      `Tracker sync successful for request ${requestId}`,
+    );
+
+    return true;
+  } catch (error) {
+    console.error(
+      `Tracker sync error for request ${requestId}:`,
+      error,
+    );
+
+    return false;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/* =========================================================
    CREATE REQUEST
    ========================================================= */
 
@@ -410,11 +489,16 @@ export async function updateRequestAction(
 
   const current = await db.query(
     `SELECT
+       qualification,
+       course_link,
+       unit_number,
+       unit_title,
        assigned_to,
        status,
        issue_flag,
        formatted_link,
-       internal_notes
+       internal_notes,
+       tracker_synced_at
      FROM requests
      WHERE id = $1`,
     [requestId],
@@ -425,6 +509,20 @@ export async function updateRequestAction(
   }
 
   const before = current.rows[0];
+
+  const justCompleted =
+    before.status !== "COMPLETED" &&
+    status === "COMPLETED";
+
+  const unsyncedCompletedRequest =
+    before.status === "COMPLETED" &&
+    status === "COMPLETED" &&
+    !before.tracker_synced_at;
+
+  const shouldSyncTracker =
+    !before.tracker_synced_at &&
+    (justCompleted || unsyncedCompletedRequest);
+
   const client = await db.connect();
 
   try {
@@ -528,6 +626,77 @@ export async function updateRequestAction(
     throw error;
   } finally {
     client.release();
+  }
+
+  /*
+   * The request is already safely saved in Railway at this point.
+   * A temporary Excel / Power Automate problem must NOT prevent
+   * CDD from completing the request.
+   */
+  if (shouldSyncTracker) {
+    if (
+      !before.course_link ||
+      !before.unit_number
+    ) {
+      console.error(
+        `Tracker sync skipped for request ${requestId}: course link or unit number is missing.`,
+      );
+    } else {
+      const trackerSynced =
+        await sendCompletedUnitToTracker({
+          requestId,
+          courseName: before.qualification,
+          courseLink: before.course_link,
+          unitReceived: String(
+            before.unit_number,
+          ),
+          doneBy: session.name,
+        });
+
+      if (trackerSynced) {
+        try {
+          await db.query(
+            `UPDATE requests
+             SET tracker_synced_at = COALESCE(
+               tracker_synced_at,
+               NOW()
+             )
+             WHERE id = $1`,
+            [requestId],
+          );
+
+          await db.query(
+            `INSERT INTO activity_log
+              (
+                id,
+                request_id,
+                actor_name,
+                actor_role,
+                action,
+                details
+              )
+              VALUES ($1,$2,$3,$4,$5,$6)`,
+            [
+              randomUUID(),
+              requestId,
+              session.name,
+              session.role,
+              "TRACKER_SYNCED",
+              "Completed unit added to Additional Material Tracker",
+            ],
+          );
+
+          console.log(
+            `Tracker sync recorded for request ${requestId}`,
+          );
+        } catch (error) {
+          console.error(
+            `Tracker sync succeeded but could not record tracker_synced_at for request ${requestId}:`,
+            error,
+          );
+        }
+      }
+    }
   }
 
   revalidatePath("/dashboard");
