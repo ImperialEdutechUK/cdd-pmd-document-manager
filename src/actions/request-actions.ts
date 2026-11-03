@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { requireSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { normaliseUrl } from "@/lib/format";
@@ -190,7 +191,7 @@ async function sendCompletedUnitToTracker({
 }: {
   requestId: string;
   courseName: string;
-  courseLink: string;
+  courseLink: string | null;
   unitReceived: string;
   doneBy: string;
 }) {
@@ -219,7 +220,7 @@ async function sendCompletedUnitToTracker({
       },
       body: JSON.stringify({
         courseName,
-        courseLink,
+        courseLink: courseLink || "",
         unitReceived,
         doneBy,
       }),
@@ -397,7 +398,7 @@ export async function createRequestAction(
 
 /* =========================================================
    UPDATE REQUEST
-   CDD ENTERS COURSE LINK
+   COURSE LINK IS OPTIONAL FOR ALL STATUSES
    ========================================================= */
 
 export async function updateRequestAction(
@@ -498,35 +499,30 @@ export async function updateRequestAction(
     ? issueInput
     : "NONE";
 
-  /*
-   * Course Link is optional while CDD is working.
-   * It becomes mandatory when marking the request Completed.
-   */
-  if (
-    status === "COMPLETED" &&
-    !courseLink
-  ) {
-    redirect(
-      `/requests/${requestId}?error=course-link-required`,
-    );
-  }
+  // A course link is never required to save or complete a request.
 
-  const current = await db.query(
-    `SELECT
-       qualification,
-       course_link,
-       unit_number,
-       unit_title,
-       assigned_to,
-       status,
-       issue_flag,
-       formatted_link,
-       internal_notes,
-       tracker_synced_at
-     FROM requests
-     WHERE id = $1`,
-    [requestId],
-  );
+  let current;
+  try {
+    current = await db.query(
+      `SELECT
+         qualification,
+         course_link,
+         unit_number,
+         unit_title,
+         assigned_to,
+         status,
+         issue_flag,
+         formatted_link,
+         internal_notes,
+         tracker_synced_at
+       FROM requests
+       WHERE id = $1`,
+      [requestId],
+    );
+  } catch (error) {
+    console.error(`Could not load request ${requestId} for update:`, error);
+    redirect(`/requests/${requestId}?error=save-failed`);
+  }
 
   if (current.rowCount !== 1) {
     redirect("/dashboard");
@@ -551,8 +547,15 @@ export async function updateRequestAction(
     !before.tracker_synced_at &&
     (justCompleted || unsyncedCompletedRequest);
 
-  const client = await db.connect();
+  let client;
+  try {
+    client = await db.connect();
+  } catch (error) {
+    console.error(`Could not connect to save request ${requestId}:`, error);
+    redirect(`/requests/${requestId}?error=save-failed`);
+  }
 
+  let saveError: unknown = null;
   try {
     await client.query("BEGIN");
 
@@ -661,61 +664,53 @@ export async function updateRequestAction(
 
     await client.query("COMMIT");
   } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
+    saveError = error;
+    try {
+      await client.query("ROLLBACK");
+    } catch (rollbackError) {
+      console.error(`Rollback failed for request ${requestId}:`, rollbackError);
+    }
   } finally {
     client.release();
   }
 
-  /*
-   * The Railway request is already saved before Power Automate
-   * runs. Therefore an Excel/Power Automate failure will not
-   * stop CDD from completing the request.
-   */
-  if (shouldSyncTracker) {
-    if (!before.unit_number) {
-      console.error(
-        `Tracker sync skipped for request ${requestId}: unit number is missing.`,
-      );
-    } else if (!courseLink) {
-      console.error(
-        `Tracker sync skipped for request ${requestId}: course link is missing.`,
-      );
-    } else {
-      const trackerSynced =
-        await sendCompletedUnitToTracker({
-          requestId,
-          courseName: before.qualification,
-          courseLink,
-          unitReceived: String(
-            before.unit_number,
-          ),
-          doneBy: session.name,
-        });
+  if (saveError) {
+    console.error(`Could not save request ${requestId}:`, saveError);
+    redirect(`/requests/${requestId}?error=save-failed`);
+  }
 
-      if (trackerSynced) {
+  /*
+   * Completion is committed before any external tracker work.
+   * Run Power Automate after the response, not in the save request:
+   * an unavailable/slow webhook must never delay or fail saving.
+   * Send an empty courseLink when no link was provided.
+   * Unsynced completed requests can retry on their next save.
+   */
+  if (shouldSyncTracker && before.unit_number) {
+    try {
+      after(async () => {
         try {
+          const trackerSynced = await sendCompletedUnitToTracker({
+            requestId,
+            courseName: before.qualification,
+            courseLink,
+            unitReceived: String(before.unit_number),
+            doneBy: session.name,
+          });
+
+          if (!trackerSynced) return;
+
           await db.query(
             `UPDATE requests
-             SET tracker_synced_at = COALESCE(
-               tracker_synced_at,
-               NOW()
-             )
-             WHERE id = $1`,
+             SET tracker_synced_at = COALESCE(tracker_synced_at, NOW())
+             WHERE id = $1 AND status = 'COMPLETED'`,
             [requestId],
           );
 
           await db.query(
             `INSERT INTO activity_log
-              (
-                id,
-                request_id,
-                actor_name,
-                actor_role,
-                action,
-                details
-              )
-              VALUES ($1,$2,$3,$4,$5,$6)`,
+              (id, request_id, actor_name, actor_role, action, details)
+             VALUES ($1,$2,$3,$4,$5,$6)`,
             [
               randomUUID(),
               requestId,
@@ -725,18 +720,21 @@ export async function updateRequestAction(
               "Completed unit added to Additional Material Tracker",
             ],
           );
-
-          console.log(
-            `Tracker sync recorded for request ${requestId}`,
-          );
         } catch (error) {
           console.error(
-            `Tracker sync succeeded but could not record tracker_synced_at for request ${requestId}:`,
+            `Tracker sync failed after saving request ${requestId}:`,
             error,
           );
         }
-      }
+      });
+    } catch (error) {
+      // Scheduling a notification must not break an already saved request.
+      console.error(`Could not schedule tracker sync for ${requestId}:`, error);
     }
+  } else if (shouldSyncTracker) {
+    console.warn(
+      `Tracker sync skipped for request ${requestId}: unit number is missing. The request is still saved as Completed.`,
+    );
   }
 
   revalidatePath("/dashboard");

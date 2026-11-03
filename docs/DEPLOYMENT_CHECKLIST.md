@@ -9,7 +9,7 @@
 - [ ] Production PostgreSQL service created.
 - [ ] Database backup/recovery approach reviewed.
 - [ ] Production `DATABASE_URL` obtained securely.
-- [ ] `npm run db:init` completed successfully against production database.
+- [ ] `npm run db:init` completed successfully against production database (also upgrades existing tables without deleting requests).
 
 ## Vercel environment variables
 - [ ] `DATABASE_URL`
@@ -35,7 +35,8 @@
 - [ ] CDD login tested.
 - [ ] PMD submission tested.
 - [ ] CDD assignment and status update tested.
-- [ ] Completion-link requirement tested.
+- [ ] Marking Completed without Course Link tested.
+- [ ] Completed request appears in archive even if the tracker webhook fails.
 - [ ] PMD internal-note isolation tested.
 - [ ] UAT checklist signed off.
 

@@ -1,6 +1,8 @@
 CREATE TABLE IF NOT EXISTS requests (
   id UUID PRIMARY KEY,
   qualification TEXT NOT NULL,
+  course_link TEXT,
+  unit_number TEXT,
   unit_title TEXT NOT NULL,
   source_link TEXT NOT NULL,
   expected_date DATE NOT NULL,
@@ -11,10 +13,19 @@ CREATE TABLE IF NOT EXISTS requests (
   issue_flag TEXT NOT NULL DEFAULT 'NONE' CHECK (issue_flag IN ('NONE', 'BLOCKED', 'RETURNED_TO_PMD')),
   formatted_link TEXT,
   internal_notes TEXT,
+  special_notes TEXT,
+  tracker_synced_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   completed_at TIMESTAMPTZ
 );
+
+-- Safe, repeatable upgrade for databases created with the original v2 schema.
+-- Existing request records are preserved.
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS course_link TEXT;
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS unit_number TEXT;
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS special_notes TEXT;
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS tracker_synced_at TIMESTAMPTZ;
 
 CREATE TABLE IF NOT EXISTS comments (
   id UUID PRIMARY KEY,

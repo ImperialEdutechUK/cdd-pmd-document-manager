@@ -40,13 +40,13 @@ Exceptional situations are handled with an **Issue Flag** instead of adding more
 - Update status
 - Add an issue flag
 - Add CDD-only internal notes
-- Add final formatted-document link
+- Add optional final formatted-document link and optional Course Link
 - Shared comments with PMD
 - Activity history
 - Completed archive
 
 ### Storage approach
-The application stores workflow records in PostgreSQL. It does **not** copy course documents into the application database. Source and completed files remain in the organisation's OneDrive/SharePoint and the application stores their HTTPS links.
+The application stores workflow records in PostgreSQL. Both the Course Link and the final formatted-document link are optional, even when saving a Completed request. It does **not** copy course documents into the application database. Source and completed files remain in the organisation's OneDrive/SharePoint and the application stores their HTTPS links.
 
 ## Technology
 - Next.js 16 App Router
@@ -110,11 +110,13 @@ CDD_TEAM_MEMBERS="Name One,Name Two,Name Three"
 
 When a team list is configured, only those names can sign in with that department password. The password remains departmental, while the selected/entered name is used to record who performed each action.
 
-### 7. Create the database tables
+### 7. Create or upgrade the database tables
 
 ```bash
 npm run db:init
 ```
+
+**Required when upgrading an existing Railway database:** Run `npm run db:init` once against the same `DATABASE_URL` your live app uses, before deploying this update. The script safely adds any missing `course_link`, `unit_number`, `special_notes`, and `tracker_synced_at` fields without clearing existing records. This fixes save errors caused by an older schema. Alternatively, run `database/upgrade-existing-db.sql` in Railway's PostgreSQL SQL console. Back up your production database first.
 
 Optional demo data:
 
@@ -138,7 +140,7 @@ Open `http://localhost:3000`.
 1. Create or use a Railway project.
 2. Add a PostgreSQL service.
 3. Copy its external/public `DATABASE_URL`.
-4. From a local terminal with production `DATABASE_URL` loaded, run `npm run db:init` once to create the tables.
+4. From a local terminal with production `DATABASE_URL` loaded, run `npm run db:init` once to create/upgrade the tables. Re-run this after updating an existing deployment to apply the missing-column fix.
 
 ### Vercel
 Import the GitHub repository into Vercel and add these environment variables for Production and Preview where appropriate:
@@ -218,3 +220,11 @@ Complete the documents in `/docs`, especially:
 - `SECURITY.md`
 
 The UI reference approved during planning is saved as `docs/ui-reference.png`.
+
+## Completion save behaviour (November 2026 fix)
+
+- CDD can select **Completed** and **Save Changes** with the Course Link left blank. The link can still be added or edited later. A non-empty Course Link must be a valid HTTPS URL.
+- The database save completes independently of the optional Power Automate Additional Material Tracker webhook. Tracker sync is scheduled after the response and never blocks the save.
+- A blank Course Link is sent to the tracker as an empty string (not a validation error). If your Power Automate flow enforces a non-empty Course Link, adjust that flow to accept the empty value; an unsuccessful tracker sync does not undo the completed request.
+- After a failed tracker sync, CDD can open the completed request and click **Save Changes** again to retry it.
+- To fix existing deployed databases, run `npm run db:init` against production PostgreSQL; updating code alone will not create missing database columns.

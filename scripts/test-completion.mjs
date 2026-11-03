@@ -1,0 +1,209 @@
+/**
+ * Regression tests for CDD completion saves.
+ * Run after npm install: npm run test:completion
+ * Uses an in-memory DB stub; does not touch Railway or invoke real webhooks.
+ */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+import vm from "node:vm";
+
+const require = createRequire(import.meta.url);
+const ts = require("typescript");
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const actionsSource = readFileSync(resolve(root, "src/actions/request-actions.ts"), "utf8");
+const schema = readFileSync(resolve(root, "database/schema.sql"), "utf8");
+const pageSource = readFileSync(resolve(root, "src/app/requests/[id]/page.tsx"), "utf8");
+
+for (const name of ["course_link", "unit_number", "special_notes", "tracker_synced_at"]) {
+  assert.match(schema, new RegExp(`ALTER TABLE requests ADD COLUMN IF NOT EXISTS ${name}\\b`));
+}
+assert.doesNotMatch(pageSource, /course-link-required|Add the course page link before marking/);
+assert.match(pageSource, /Course Link\{?" "\}?/);
+
+const compiled = ts.transpileModule(actionsSource, {
+  fileName: "request-actions.ts",
+  reportDiagnostics: true,
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+});
+assert.equal((compiled.diagnostics || []).filter((d) => d.category === ts.DiagnosticCategory.Error).length, 0, "TypeScript syntax errors");
+
+class Redirect extends Error {
+  constructor(url) { super(`Redirect: ${url}`); this.url = url; }
+}
+
+function setup({ originalStatus = "QA_REVIEW", originalTrackerSyncedAt = null, unitNumber = "5", hasWebhook = true, webhookSuccess = true, failSelect = false, failUpdate = false, failSchedule = false } = {}) {
+  const current = {
+    qualification: "Level 5 Safeguarding",
+    course_link: null,
+    unit_number: unitNumber,
+    unit_title: "Safeguarding Policies",
+    assigned_to: null,
+    status: originalStatus,
+    issue_flag: "NONE",
+    formatted_link: null,
+    internal_notes: null,
+    tracker_synced_at: originalTrackerSyncedAt,
+  };
+  const scheduled = [];
+  const networkCalls = [];
+  const statements = [];
+
+  async function query(sql, params = []) {
+    statements.push({ sql, params });
+    const normalized = sql.trim().replace(/\s+/g, " ").toUpperCase();
+    if (normalized.startsWith("SELECT") && normalized.includes("FROM REQUESTS")) {
+      if (failSelect) throw new Error("Missing database column");
+      return { rowCount: 1, rows: [{ ...current }] };
+    }
+    if (normalized.startsWith("UPDATE REQUESTS") && normalized.includes("SET ASSIGNED_TO")) {
+      if (failUpdate) throw new Error("Database update failed");
+      current.assigned_to = params[1];
+      current.status = params[2];
+      current.issue_flag = params[3];
+      current.formatted_link = params[4];
+      current.internal_notes = params[5];
+      current.course_link = params[6];
+      return { rowCount: 1 };
+    }
+    if (normalized.startsWith("UPDATE REQUESTS") && normalized.includes("SET TRACKER_SYNCED_AT")) {
+      current.tracker_synced_at = "synced";
+      return { rowCount: 1 };
+    }
+    return { rowCount: 1, rows: [] };
+  }
+
+  const modules = {
+    "node:crypto": require("node:crypto"),
+    "next/cache": { revalidatePath() {} },
+    "next/navigation": { redirect(url) { throw new Redirect(url); } },
+    "next/server": { after(fn) { if (failSchedule) throw new Error("Scheduler unavailable"); scheduled.push(fn); } },
+    "@/lib/auth": { requireSession: async () => ({ name: "CDD Tester", role: "CDD" }) },
+    "@/lib/db": { db: { query, connect: async () => ({ query, release() {} }) } },
+    "@/lib/format": { normaliseUrl(value) { if (!value) return null; try { const u = new URL(String(value)); return u.protocol === "https:" ? u.toString() : null; } catch { return null; } } },
+    "@/lib/team": { isAllowedTeamMember: () => true },
+  };
+  const exports = {};
+  const context = {
+    exports,
+    require(specifier) {
+      assert.ok(Object.hasOwn(modules, specifier), `Unexpected dependency: ${specifier}`);
+      return modules[specifier];
+    },
+    process: { env: { ...(hasWebhook ? { COMPLETED_TRACKER_WEBHOOK_URL: "https://example.org/flow" } : {}) } },
+    fetch: async (...args) => {
+      networkCalls.push(args);
+      return webhookSuccess ? { ok: true } : { ok: false, status: 400, text: async () => "Flow rejected data" };
+    },
+    setTimeout() { return 1; },
+    clearTimeout() {},
+    AbortController,
+    FormData,
+    URL,
+    console,
+  };
+  vm.runInNewContext(compiled.outputText, context, { filename: "request-actions.js" });
+
+  async function save(fields = {}) {
+    const form = new FormData();
+    for (const [key, value] of Object.entries({
+      assigned_to: "CDD Tester",
+      course_link: "",
+      status: "COMPLETED",
+      issue_flag: "NONE",
+      formatted_link: "",
+      internal_notes: "",
+      ...fields,
+    })) form.set(key, value);
+    try {
+      await exports.updateRequestAction("123e4567-e89b-12d3-a456-426614174000", form);
+      assert.fail("Expected the save action to redirect");
+    } catch (error) {
+      if (!(error instanceof Redirect)) throw error;
+      return error.url;
+    }
+  }
+  return { save, current, scheduled, statements, networkCalls };
+}
+
+// 1. Blank Course Link must not block completion, and tracker receives a blank string.
+{
+  const t = setup();
+  assert.equal(await t.save(), "/requests/123e4567-e89b-12d3-a456-426614174000?saved=1");
+  assert.equal(t.current.status, "COMPLETED");
+  assert.equal(t.current.course_link, null);
+  assert.equal(t.networkCalls.length, 0, "Webhook must not delay the save");
+  assert.equal(t.scheduled.length, 1);
+  await t.scheduled[0]();
+  assert.equal(JSON.parse(t.networkCalls[0][1].body).courseLink, "");
+  assert.equal(t.current.tracker_synced_at, "synced");
+}
+
+// 2. Webhook failure must not undo a completed request.
+{
+  const t = setup({ webhookSuccess: false });
+  assert.match(await t.save(), /saved=1$/);
+  assert.equal(t.current.status, "COMPLETED");
+  await t.scheduled[0]();
+  assert.equal(t.current.status, "COMPLETED");
+  assert.equal(t.current.tracker_synced_at, null);
+}
+
+// 3. Missing tracker configuration must not undo a completed request.
+{
+  const t = setup({ hasWebhook: false });
+  assert.match(await t.save(), /saved=1$/);
+  await t.scheduled[0]();
+  assert.equal(t.current.status, "COMPLETED");
+}
+
+// 4. Invalid non-empty link is rejected, valid links still work.
+{
+  const invalid = setup();
+  assert.match(await invalid.save({ course_link: "http://example.org" }), /error=course-link$/);
+  assert.equal(invalid.current.status, "QA_REVIEW");
+  const valid = setup();
+  assert.match(await valid.save({ course_link: "https://example.org/course" }), /saved=1$/);
+  assert.equal(valid.current.course_link, "https://example.org/course");
+}
+
+// 5. A previously completed, unsynced record can be saved again to retry syncing.
+{
+  const t = setup({ originalStatus: "COMPLETED" });
+  assert.match(await t.save(), /saved=1$/);
+  assert.equal(t.scheduled.length, 1);
+}
+
+// 6. Legacy request without unit number must still complete normally.
+{
+  const t = setup({ unitNumber: null });
+  assert.match(await t.save(), /saved=1$/);
+  assert.equal(t.current.status, "COMPLETED");
+  assert.equal(t.scheduled.length, 0);
+}
+
+// 7. Saving a non-completed status with an empty Course Link still works.
+{
+  const t = setup();
+  assert.match(await t.save({ status: "FORMATTING" }), /saved=1$/);
+  assert.equal(t.current.status, "FORMATTING");
+  assert.equal(t.scheduled.length, 0);
+}
+
+// 8. A failed database query returns an actionable error instead of pretending to save.
+{
+  const t = setup({ failSelect: true });
+  assert.match(await t.save(), /error=save-failed$/);
+  assert.equal(t.current.status, "QA_REVIEW");
+}
+
+// 9. If post-response work cannot be scheduled, the completed record is still saved.
+{
+  const t = setup({ failSchedule: true });
+  assert.match(await t.save(), /saved=1$/);
+  assert.equal(t.current.status, "COMPLETED");
+}
+
+console.log("PASS: 9 completion-save regression scenarios plus schema/UI checks");

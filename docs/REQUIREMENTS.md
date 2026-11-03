@@ -16,8 +16,8 @@ The system must remain easy to use for non-technical staff. Ordinary users shoul
 3. CDD assigns the request.
 4. CDD changes status to Formatting.
 5. CDD changes status to QA / Review.
-6. CDD adds the final formatted-document link.
-7. CDD marks the request Completed.
+6. CDD optionally adds the final formatted-document and course page links.
+7. CDD marks the request Completed; neither link is required.
 
 ## Exception handling
 Normal workflow remains four statuses. Use a separate issue flag for:
@@ -70,7 +70,8 @@ Normal workflow remains four statuses. Use a separate issue flag for:
 ## File management
 - Course files stay in OneDrive/SharePoint.
 - Application stores HTTPS links only.
-- Final formatted link is required before Completed status.
+- Course Link and final formatted-document link are both optional, including when marking Completed.
+- Completion is saved even if the optional Additional Material Tracker integration is unavailable.
 
 ## Future improvements - not required for v2
 - Microsoft Entra individual sign-in.

@@ -34,7 +34,11 @@ Use real PMD and CDD representatives for UAT before production release.
 - [ ] CDD can clear an issue flag.
 - [ ] CDD can add internal notes.
 - [ ] PMD cannot see CDD internal notes.
-- [ ] CDD cannot mark Completed without a valid formatted-document link.
+- [ ] CDD can mark a request Completed with Course Link empty.
+- [ ] The Completed request remains visible in the Completed archive after refresh.
+- [ ] CDD can also mark Completed when the optional formatted-document link is blank.
+- [ ] Adding an invalid non-empty Course Link shows a validation error.
+- [ ] If the tracker webhook is unavailable, saving still succeeds (tracker sync can be retried).
 - [ ] Completed request is shown in Completed view.
 
 ## Comments and history

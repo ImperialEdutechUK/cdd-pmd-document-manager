@@ -92,13 +92,28 @@ export default async function RequestDetailPage({
 
       {query.saved === "1" ? (
         <div className="alert success">
-          Changes saved successfully.
+          {request.status === "COMPLETED" ? (
+            <>
+              Request saved as Completed. You can find it in{" "}
+              <Link href="/completed">Completed Documents</Link>.
+            </>
+          ) : (
+            "Changes saved successfully."
+          )}
         </div>
       ) : null}
 
       {query.commented === "1" ? (
         <div className="alert success">
           Comment added.
+        </div>
+      ) : null}
+
+      {query.error === "save-failed" ? (
+        <div className="alert error">
+          Could not save this request. Please ask your administrator to
+          check the database connection and apply the database upgrade
+          in database/upgrade-existing-db.sql.
         </div>
       ) : null}
 
@@ -111,13 +126,6 @@ export default async function RequestDetailPage({
       {query.error === "course-link" ? (
         <div className="alert error">
           Use a valid HTTPS link for the course page.
-        </div>
-      ) : null}
-
-      {query.error === "course-link-required" ? (
-        <div className="alert error">
-          Add the Course Link before marking this request as
-          Completed.
         </div>
       ) : null}
 
@@ -209,7 +217,7 @@ export default async function RequestDetailPage({
                       fontSize: "14px",
                     }}
                   >
-                    CDD has not added the course link yet.
+                    No course link provided (optional).
                   </span>
                 )}
               </dd>
@@ -344,7 +352,8 @@ export default async function RequestDetailPage({
               </label>
 
               <label>
-                Course Link
+                Course Link{" "}
+                <span style={{ fontWeight: 400 }}>(optional)</span>
 
                 <input
                   name="course_link"
@@ -356,9 +365,9 @@ export default async function RequestDetailPage({
                 />
 
                 <small>
-                  Add the course page link before marking the
-                  request Completed. This link will be sent to
-                  the Additional Material Tracker.
+                  Optional. You can save or mark the request
+                  Completed without this link. If provided, it
+                  will be included in the Additional Material Tracker.
                 </small>
               </label>
 
