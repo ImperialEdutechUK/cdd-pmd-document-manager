@@ -13,8 +13,6 @@ export type IssueFlag =
 
 export type Priority = "NORMAL" | "URGENT";
 
-export type SlcType = "NEW_SLC" | "OLD_SLC" | "BOTH";
-
 export type SessionData = {
   role: Role;
   name: string;
@@ -29,7 +27,6 @@ export type RequestRecord = {
   source_link: string;
   expected_date: string | Date;
   priority: Priority;
-  slc_type: SlcType | null;
   pmd_owner: string;
   assigned_to: string | null;
   status: RequestStatus;

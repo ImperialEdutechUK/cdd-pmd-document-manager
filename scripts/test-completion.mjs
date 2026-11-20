@@ -16,24 +16,12 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const actionsSource = readFileSync(resolve(root, "src/actions/request-actions.ts"), "utf8");
 const schema = readFileSync(resolve(root, "database/schema.sql"), "utf8");
 const pageSource = readFileSync(resolve(root, "src/app/requests/[id]/page.tsx"), "utf8");
-const submitPageSource = readFileSync(resolve(root, "src/app/submit/page.tsx"), "utf8");
-const slcSource = readFileSync(resolve(root, "src/lib/slc.ts"), "utf8");
 
-for (const name of ["course_link", "unit_number", "special_notes", "tracker_synced_at", "slc_type"]) {
+for (const name of ["course_link", "unit_number", "special_notes", "tracker_synced_at"]) {
   assert.match(schema, new RegExp(`ALTER TABLE requests ADD COLUMN IF NOT EXISTS ${name}\\b`));
 }
 assert.doesNotMatch(pageSource, /course-link-required|Add the course page link before marking/);
 assert.match(pageSource, /Course Link\{?" "\}?/);
-// SLC dropdown is mandatory on the PMD form and shown on the request page.
-assert.match(submitPageSource, /<select name="slc_type" defaultValue="" required>/);
-assert.match(pageSource, /slcLabel\(request\.slc_type\)/);
-
-const slcModule = {};
-vm.runInNewContext(
-  ts.transpileModule(slcSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText,
-  { exports: slcModule },
-);
-assert.equal(slcModule.SLC_OPTIONS.map((o) => o.label).join("|"), "New SLC|Old SLC|Both");
 
 const compiled = ts.transpileModule(actionsSource, {
   fileName: "request-actions.ts",
@@ -46,7 +34,7 @@ class Redirect extends Error {
   constructor(url) { super(`Redirect: ${url}`); this.url = url; }
 }
 
-function setup({ originalStatus = "QA_REVIEW", originalTrackerSyncedAt = null, unitNumber = "5", hasWebhook = true, webhookSuccess = true, failSelect = false, failUpdate = false, failSchedule = false, failInsert = false } = {}) {
+function setup({ originalStatus = "QA_REVIEW", originalTrackerSyncedAt = null, unitNumber = "5", hasWebhook = true, webhookSuccess = true, failSelect = false, failUpdate = false, failSchedule = false } = {}) {
   const current = {
     qualification: "Level 5 Safeguarding",
     course_link: null,
@@ -80,9 +68,6 @@ function setup({ originalStatus = "QA_REVIEW", originalTrackerSyncedAt = null, u
       current.course_link = params[6];
       return { rowCount: 1 };
     }
-    if (normalized.startsWith("INSERT INTO REQUESTS") && failInsert) {
-      throw new Error('column "slc_type" of relation "requests" does not exist');
-    }
     if (normalized.startsWith("UPDATE REQUESTS") && normalized.includes("SET TRACKER_SYNCED_AT")) {
       current.tracker_synced_at = "synced";
       return { rowCount: 1 };
@@ -95,11 +80,10 @@ function setup({ originalStatus = "QA_REVIEW", originalTrackerSyncedAt = null, u
     "next/cache": { revalidatePath() {} },
     "next/navigation": { redirect(url) { throw new Redirect(url); } },
     "next/server": { after(fn) { if (failSchedule) throw new Error("Scheduler unavailable"); scheduled.push(fn); } },
-    "@/lib/auth": { requireSession: async (roles) => (roles && roles.includes("PMD") ? { name: "PMD Tester", role: "PMD" } : { name: "CDD Tester", role: "CDD" }) },
+    "@/lib/auth": { requireSession: async () => ({ name: "CDD Tester", role: "CDD" }) },
     "@/lib/db": { db: { query, connect: async () => ({ query, release() {} }) } },
     "@/lib/format": { normaliseUrl(value) { if (!value) return null; try { const u = new URL(String(value)); return u.protocol === "https:" ? u.toString() : null; } catch { return null; } } },
     "@/lib/team": { isAllowedTeamMember: () => true },
-    "@/lib/slc": slcModule,
   };
   const exports = {};
   const context = {
@@ -141,28 +125,7 @@ function setup({ originalStatus = "QA_REVIEW", originalTrackerSyncedAt = null, u
       return error.url;
     }
   }
-  async function create(fields = {}) {
-    const form = new FormData();
-    for (const [key, value] of Object.entries({
-      qualification: "Level 5 Safeguarding",
-      unit_number: "5",
-      unit_title: "Safeguarding Policies",
-      source_link: "https://example.org/doc",
-      expected_date: "2026-12-01",
-      priority: "NORMAL",
-      special_notes: "",
-      slc_type: "NEW_SLC",
-      ...fields,
-    })) if (value !== undefined) form.set(key, value);
-    try {
-      await exports.createRequestAction(form);
-      assert.fail("Expected the create action to redirect");
-    } catch (error) {
-      if (!(error instanceof Redirect)) throw error;
-      return error.url;
-    }
-  }
-  return { save, create, current, scheduled, statements, networkCalls };
+  return { save, current, scheduled, statements, networkCalls };
 }
 
 // 1. Blank Course Link must not block completion, and tracker receives a blank string.
@@ -243,33 +206,4 @@ function setup({ originalStatus = "QA_REVIEW", originalTrackerSyncedAt = null, u
   assert.equal(t.current.status, "COMPLETED");
 }
 
-// 10. PMD must choose an SLC option; missing or unknown values are rejected before any insert.
-{
-  for (const slc of [undefined, "", "SOMETHING_ELSE"]) {
-    const t = setup();
-    assert.equal(await t.create({ slc_type: slc }), "/submit?error=slc");
-    assert.ok(!t.statements.some((s) => /INSERT INTO requests/i.test(s.sql)), "No request may be saved without an SLC option");
-  }
-}
-
-// 11. Each valid SLC option is stored with the request and recorded in the activity log.
-{
-  for (const [value, label] of [["NEW_SLC", "New SLC"], ["OLD_SLC", "Old SLC"], ["BOTH", "Both"]]) {
-    const t = setup();
-    assert.match(await t.create({ slc_type: value }), /^\/requests\/[0-9a-f-]+\?created=1$/);
-    const insert = t.statements.find((s) => /INSERT INTO requests/i.test(s.sql));
-    assert.match(insert.sql, /slc_type/);
-    assert.equal(insert.params.at(-1), value);
-    const log = t.statements.find((s) => /INSERT INTO activity_log/i.test(s.sql));
-    assert.match(log.params.at(-1), new RegExp(`\\(${label}\\)`));
-  }
-}
-
-// 12. If the database is not upgraded, PMD gets a clear error instead of a server crash.
-{
-  const t = setup({ failInsert: true });
-  assert.equal(await t.create(), "/submit?error=save-failed");
-  assert.ok(t.statements.some((s) => /ROLLBACK/i.test(s.sql)));
-}
-
-console.log("PASS: 12 regression scenarios (completion saves + mandatory SLC + create save errors) plus schema/UI checks");
+console.log("PASS: 9 completion-save regression scenarios plus schema/UI checks");

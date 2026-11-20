@@ -13,8 +13,6 @@ Use real PMD and CDD representatives for UAT before production release.
 ## PMD submission
 - [ ] PMD can submit qualification, unit, source link and expected date.
 - [ ] Priority defaults to Normal.
-- [ ] SLC dropdown offers New SLC, Old SLC and Both, and the form cannot be submitted without a selection.
-- [ ] CDD sees the selected SLC in the request list badge and on the request details page.
 - [ ] Urgent can be selected.
 - [ ] Invalid/non-HTTPS document links are rejected.
 - [ ] New request appears as Received.
