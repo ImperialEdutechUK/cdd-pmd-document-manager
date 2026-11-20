@@ -7,11 +7,13 @@ import { after } from "next/server";
 import { requireSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { normaliseUrl } from "@/lib/format";
+import { isSlcType, slcLabel } from "@/lib/slc";
 import { isAllowedTeamMember } from "@/lib/team";
 import type {
   IssueFlag,
   Priority,
   RequestStatus,
+  SlcType,
 } from "@/lib/types";
 
 function text(
@@ -35,6 +37,7 @@ async function sendNewRequestTeamsNotification({
   unitTitle,
   expectedDate,
   priority,
+  slcType,
   submittedBy,
 }: {
   id: string;
@@ -43,6 +46,7 @@ async function sendNewRequestTeamsNotification({
   unitTitle: string;
   expectedDate: string;
   priority: Priority;
+  slcType: SlcType;
   submittedBy: string;
 }) {
   const webhookUrl =
@@ -108,6 +112,10 @@ async function sendNewRequestTeamsNotification({
                 {
                   title: "Unit",
                   value: `Unit ${unitNumber} - ${unitTitle}`,
+                },
+                {
+                  title: "SLC",
+                  value: slcLabel(slcType),
                 },
                 {
                   title: "Expected date",
@@ -307,6 +315,15 @@ export async function createRequestAction(
       ? "URGENT"
       : "NORMAL";
 
+  // SLC selection is mandatory and must be one of the allowed options.
+  const slcInput = text(formData, "slc_type", 20);
+
+  if (!isSlcType(slcInput)) {
+    redirect("/submit?error=slc");
+  }
+
+  const slcType: SlcType = slcInput;
+
   if (
     !qualification ||
     !unitNumber ||
@@ -335,9 +352,10 @@ export async function createRequestAction(
           expected_date,
           priority,
           pmd_owner,
-          special_notes
+          special_notes,
+          slc_type
         )
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
       [
         id,
         qualification,
@@ -348,6 +366,7 @@ export async function createRequestAction(
         priority,
         session.name,
         specialNotes,
+        slcType,
       ],
     );
 
@@ -368,7 +387,7 @@ export async function createRequestAction(
         session.name,
         session.role,
         "REQUEST_SUBMITTED",
-        `Unit ${unitNumber} - ${unitTitle} submitted to CDD`,
+        `Unit ${unitNumber} - ${unitTitle} (${slcLabel(slcType)}) submitted to CDD`,
       ],
     );
 
@@ -387,6 +406,7 @@ export async function createRequestAction(
     unitTitle,
     expectedDate,
     priority,
+    slcType,
     submittedBy: session.name,
   });
 

@@ -2,6 +2,7 @@ import { AppShell } from "@/components/app-shell";
 import { SubmitRequestButton } from "@/components/submit-request-button";
 import { createRequestAction } from "@/actions/request-actions";
 import { requireSession } from "@/lib/auth";
+import { SLC_OPTIONS } from "@/lib/slc";
 
 export default async function SubmitPage({
   searchParams,
@@ -11,6 +12,7 @@ export default async function SubmitPage({
   const session = await requireSession(["PMD"]);
   const params = await searchParams;
   const hasError = params.error === "invalid";
+  const hasSlcError = params.error === "slc";
 
   return (
     <AppShell session={session} active="/submit">
@@ -28,6 +30,13 @@ export default async function SubmitPage({
         {hasError ? (
           <div className="alert error">
             Please complete all required fields and use a valid document link.
+          </div>
+        ) : null}
+
+        {hasSlcError ? (
+          <div className="alert error">
+            Please select an SLC option (New SLC, Old SLC or Both) before
+            submitting.
           </div>
         ) : null}
 
@@ -64,6 +73,24 @@ export default async function SubmitPage({
               />
             </label>
           </div>
+
+          <label>
+            SLC <span className="required">*</span>
+            <select name="slc_type" defaultValue="" required>
+              <option value="" disabled>
+                Select SLC option
+              </option>
+              {SLC_OPTIONS.map((option) => (
+                <option value={option.value} key={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <small>
+              Choose whether this request is for the New SLC, the Old SLC, or
+              Both.
+            </small>
+          </label>
 
           <label>
             OneDrive / SharePoint document link{" "}

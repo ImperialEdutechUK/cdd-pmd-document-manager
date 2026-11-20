@@ -27,12 +27,14 @@ Exceptional situations are handled with an **Issue Flag** instead of adding more
 - OneDrive or SharePoint source document link
 - Expected completion date
 - Normal/Urgent priority
+- Mandatory SLC selection (New SLC, Old SLC or Both)
 - My Requests view
 - Request progress view
 - Shared comments with CDD
 - Completed document link when available
 
 ### CDD features
+- SLC selection shown on every request (work queue badge and request details)
 - Dashboard with Received, Formatting, QA/Review, Due Today, Overdue and Completed totals
 - All Requests work queue
 - My Work personal queue
@@ -116,7 +118,7 @@ When a team list is configured, only those names can sign in with that departmen
 npm run db:init
 ```
 
-**Required when upgrading an existing Railway database:** Run `npm run db:init` once against the same `DATABASE_URL` your live app uses, before deploying this update. The script safely adds any missing `course_link`, `unit_number`, `special_notes`, and `tracker_synced_at` fields without clearing existing records. This fixes save errors caused by an older schema. Alternatively, run `database/upgrade-existing-db.sql` in Railway's PostgreSQL SQL console. Back up your production database first.
+**Required when upgrading an existing Railway database:** Run `npm run db:init` once against the same `DATABASE_URL` your live app uses, before deploying this update. The script safely adds any missing `course_link`, `unit_number`, `special_notes`, `tracker_synced_at`, and `slc_type` fields without clearing existing records. This fixes save errors caused by an older schema. Alternatively, run `database/upgrade-existing-db.sql` in Railway's PostgreSQL SQL console. Back up your production database first.
 
 Optional demo data:
 
@@ -228,3 +230,10 @@ The UI reference approved during planning is saved as `docs/ui-reference.png`.
 - A blank Course Link is sent to the tracker as an empty string (not a validation error). If your Power Automate flow enforces a non-empty Course Link, adjust that flow to accept the empty value; an unsuccessful tracker sync does not undo the completed request.
 - After a failed tracker sync, CDD can open the completed request and click **Save Changes** again to retry it.
 - To fix existing deployed databases, run `npm run db:init` against production PostgreSQL; updating code alone will not create missing database columns.
+
+## SLC selection (November 2026)
+
+- When PMD raises a request, the **SLC** dropdown (New SLC / Old SLC / Both) must be completed. The browser blocks submission without a choice, and the server rejects any missing or unknown value, so no request can reach CDD without it.
+- CDD sees the selection as a badge in All Requests, My Work and Completed, and in the request header and Request Information panel. It is also included in the activity history entry and the Teams new-request notification.
+- Requests created before this change show **SLC: Not specified**.
+- **Database upgrade required:** run `npm run db:init` (or `database/upgrade-existing-db.sql`) against production before deploying this code, so the `slc_type` column exists. Without it, new submissions will fail to save.

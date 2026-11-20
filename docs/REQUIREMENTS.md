@@ -30,6 +30,7 @@ Normal workflow remains four statuses. Use a separate issue flag for:
 - OneDrive/SharePoint source link
 - Expected completion date
 - Priority (defaults to Normal)
+- SLC (mandatory: New SLC, Old SLC or Both), displayed to CDD
 
 ## Required CDD controls
 - Assigned to

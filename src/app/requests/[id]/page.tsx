@@ -9,10 +9,12 @@ import { AppShell } from "@/components/app-shell";
 import { RemoveDuplicateButton } from "@/components/remove-duplicate-button";
 import {
   IssueBadge,
+  SlcBadge,
   StatusBadge,
 } from "@/components/status-badge";
 import { requireSession } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
+import { slcLabel } from "@/lib/slc";
 import {
   getActivity,
   getComments,
@@ -78,6 +80,7 @@ export default async function RequestDetailPage({
         </div>
 
         <div className="badge-stack horizontal">
+          <SlcBadge slc={request.slc_type} />
           <StatusBadge status={request.status} />
           <IssueBadge issue={request.issue_flag} />
         </div>
@@ -183,6 +186,11 @@ export default async function RequestDetailPage({
                   ? "Urgent"
                   : "Normal"}
               </dd>
+            </div>
+
+            <div>
+              <dt>SLC</dt>
+              <dd>{slcLabel(request.slc_type)}</dd>
             </div>
 
             {request.unit_number ? (

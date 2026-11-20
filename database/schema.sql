@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS requests (
   source_link TEXT NOT NULL,
   expected_date DATE NOT NULL,
   priority TEXT NOT NULL DEFAULT 'NORMAL' CHECK (priority IN ('NORMAL', 'URGENT')),
+  slc_type TEXT CHECK (slc_type IN ('NEW_SLC', 'OLD_SLC', 'BOTH')),
   pmd_owner TEXT NOT NULL,
   assigned_to TEXT,
   status TEXT NOT NULL DEFAULT 'RECEIVED' CHECK (status IN ('RECEIVED', 'FORMATTING', 'QA_REVIEW', 'COMPLETED')),
@@ -26,6 +27,8 @@ ALTER TABLE requests ADD COLUMN IF NOT EXISTS course_link TEXT;
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS unit_number TEXT;
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS special_notes TEXT;
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS tracker_synced_at TIMESTAMPTZ;
+-- SLC version selected by PMD (New SLC / Old SLC / Both). NULL only for requests created before this field existed.
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS slc_type TEXT CHECK (slc_type IN ('NEW_SLC', 'OLD_SLC', 'BOTH'));
 
 CREATE TABLE IF NOT EXISTS comments (
   id UUID PRIMARY KEY,

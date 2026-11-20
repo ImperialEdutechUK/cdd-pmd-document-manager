@@ -8,6 +8,7 @@ import type {
 } from "@/lib/types";
 import {
   IssueBadge,
+  SlcBadge,
   StatusBadge,
 } from "./status-badge";
 
@@ -86,6 +87,10 @@ export function RequestTable({
                       ? " • Urgent"
                       : ""}
                   </span>
+
+                  <div className="slc-cell">
+                    <SlcBadge slc={request.slc_type} />
+                  </div>
                 </td>
 
                 <td>
