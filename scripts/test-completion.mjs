@@ -46,7 +46,7 @@ class Redirect extends Error {
   constructor(url) { super(`Redirect: ${url}`); this.url = url; }
 }
 
-function setup({ originalStatus = "QA_REVIEW", originalTrackerSyncedAt = null, unitNumber = "5", hasWebhook = true, webhookSuccess = true, failSelect = false, failUpdate = false, failSchedule = false } = {}) {
+function setup({ originalStatus = "QA_REVIEW", originalTrackerSyncedAt = null, unitNumber = "5", hasWebhook = true, webhookSuccess = true, failSelect = false, failUpdate = false, failSchedule = false, failInsert = false } = {}) {
   const current = {
     qualification: "Level 5 Safeguarding",
     course_link: null,
@@ -79,6 +79,9 @@ function setup({ originalStatus = "QA_REVIEW", originalTrackerSyncedAt = null, u
       current.internal_notes = params[5];
       current.course_link = params[6];
       return { rowCount: 1 };
+    }
+    if (normalized.startsWith("INSERT INTO REQUESTS") && failInsert) {
+      throw new Error('column "slc_type" of relation "requests" does not exist');
     }
     if (normalized.startsWith("UPDATE REQUESTS") && normalized.includes("SET TRACKER_SYNCED_AT")) {
       current.tracker_synced_at = "synced";
@@ -262,4 +265,11 @@ function setup({ originalStatus = "QA_REVIEW", originalTrackerSyncedAt = null, u
   }
 }
 
-console.log("PASS: 11 regression scenarios (completion saves + mandatory SLC) plus schema/UI checks");
+// 12. If the database is not upgraded, PMD gets a clear error instead of a server crash.
+{
+  const t = setup({ failInsert: true });
+  assert.equal(await t.create(), "/submit?error=save-failed");
+  assert.ok(t.statements.some((s) => /ROLLBACK/i.test(s.sql)));
+}
+
+console.log("PASS: 12 regression scenarios (completion saves + mandatory SLC + create save errors) plus schema/UI checks");

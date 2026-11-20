@@ -13,6 +13,7 @@ export default async function SubmitPage({
   const params = await searchParams;
   const hasError = params.error === "invalid";
   const hasSlcError = params.error === "slc";
+  const hasSaveError = params.error === "save-failed";
 
   return (
     <AppShell session={session} active="/submit">
@@ -37,6 +38,14 @@ export default async function SubmitPage({
           <div className="alert error">
             Please select an SLC option (New SLC, Old SLC or Both) before
             submitting.
+          </div>
+        ) : null}
+
+        {hasSaveError ? (
+          <div className="alert error">
+            The request could not be saved. Please ask your administrator to
+            check the database connection and run the database upgrade
+            (npm run db:init or database/upgrade-existing-db.sql).
           </div>
         ) : null}
 

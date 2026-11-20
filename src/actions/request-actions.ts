@@ -336,8 +336,16 @@ export async function createRequestAction(
   }
 
   const id = randomUUID();
-  const client = await db.connect();
 
+  let client;
+  try {
+    client = await db.connect();
+  } catch (error) {
+    console.error("Could not connect to save new request:", error);
+    redirect("/submit?error=save-failed");
+  }
+
+  let saveFailed = false;
   try {
     await client.query("BEGIN");
 
@@ -393,10 +401,17 @@ export async function createRequestAction(
 
     await client.query("COMMIT");
   } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
+    // Typical cause: the production database has not been upgraded
+    // (e.g. missing slc_type column). Show a clear message instead of a crash.
+    console.error("Could not save new request:", error);
+    saveFailed = true;
+    await client.query("ROLLBACK").catch(() => {});
   } finally {
     client.release();
+  }
+
+  if (saveFailed) {
+    redirect("/submit?error=save-failed");
   }
 
   await sendNewRequestTeamsNotification({
